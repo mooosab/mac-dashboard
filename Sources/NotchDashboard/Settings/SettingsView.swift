@@ -48,6 +48,15 @@ private struct AppearanceSettings: View {
             }
 
             Section {
+                Toggle("Gesicht beim Hover zeigen", isOn: $store.settings.showFace)
+            } header: {
+                Text("Gesicht")
+            } footer: {
+                Text("Ein kleines Gesicht unter der Notch, das blinzelt und der Maus nachschaut. Es ist überrascht, wenn du kommst, freut sich, wenn alle Tagesziele erledigt sind, ist traurig bei überfälligen To-dos, müde ab 23 Uhr – und wütend, wenn du die Maus wild darüber schüttelst. Im Panel reagiert es auf das, was du tust: Es freut sich über erledigte Ziele und To-dos und macht sich Sorgen, wenn eine Klausur bald ansteht.")
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
                 HStack(spacing: 10) {
                     ForEach(ThemeColor.presets, id: \.name) { preset in
                         Swatch(color: preset.color?.color ?? .black,

@@ -44,6 +44,64 @@ final class IslandModel {
         }
     }
 
+    // MARK: - Gesicht (beim Hover)
+
+    /// Höhe des Streifens unter der Notch, in dem das Gesicht sitzt.
+    static let faceBand: CGFloat = 30
+    /// Gesicht anzeigen? (Einstellung)
+    var showFace = true
+    /// Mausposition auf dem Bildschirm – nur beim Hover gepflegt, damit die Augen folgen können.
+    var pointer: CGPoint?
+    /// Kurzzeitige Stimmung (z. B. überrascht, wütend). nil = Stimmung ergibt sich aus der Situation.
+    private(set) var transientMood: FaceMood?
+    @ObservationIgnored private var moodToken = 0
+
+    /// Zeigt für `seconds` Sekunden eine bestimmte Stimmung, danach wieder die normale.
+    func flash(_ mood: FaceMood, for seconds: Double) {
+        moodToken += 1
+        let token = moodToken
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { transientMood = mood }
+        Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            // Nur zurücksetzen, wenn inzwischen keine neue Stimmung gesetzt wurde.
+            guard token == moodToken else { return }
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { transientMood = nil }
+        }
+    }
+
+    /// Stimmung, solange die Maus über einem bestimmten Widget ist (z. B. Tagesziele → freut sich).
+    private(set) var hoverMood: FaceMood?
+    /// Zähler für Freudensprünge (jede Erhöhung = ein Hüpfer).
+    private(set) var hops = 0
+    /// Zähler für große Feiern (jede Erhöhung = drei schnelle Hüpfer hintereinander).
+    private(set) var celebrations = 0
+
+    /// Reaktion auf eine Aktion, z. B. "Ziel erledigt": kurze Stimmung, optional mit Hüpfer.
+    func react(_ mood: FaceMood, for seconds: Double = 1.5, hop: Bool = false) {
+        guard showFace else { return }
+        flash(mood, for: seconds)
+        if hop { hops += 1 }
+    }
+
+    /// Großer Jubel, z. B. wenn alle Tagesziele erledigt sind: strahlt und hüpft dreimal schnell.
+    func celebrate(for seconds: Double = 2) {
+        guard showFace else { return }
+        flash(.joyful, for: seconds)
+        celebrations += 1
+    }
+
+    /// Setzt bzw. entfernt die Stimmung "Maus über Widget".
+    func setHoverMood(_ mood: FaceMood?) {
+        guard mood != hoverMood else { return }
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { hoverMood = mood }
+    }
+
+    /// Mittelpunkt des Gesichts in Bildschirm-Koordinaten (für die Blickrichtung).
+    var faceCenterOnScreen: CGPoint {
+        CGPoint(x: geometry.centerX,
+                y: geometry.topY - geometry.notchSize.height - 3 - Self.faceBand / 2)
+    }
+
     /// Zeigt/aktualisiert/versteckt den Gebets-Countdown – animiert.
     func setPrayerStatus(_ status: IslandPrayerStatus?) {
         guard status != prayerStatus else { return }
@@ -83,7 +141,9 @@ final class IslandModel {
         case .idle:
             return CGSize(width: notch.width + wings + ears, height: notch.height)
         case .hover:
-            return CGSize(width: notch.width + wings + 36 + ears, height: notch.height + 6)
+            // Mit Gesicht: zusätzlicher Streifen unter der Notch.
+            let face = showFace ? Self.faceBand : 0
+            return CGSize(width: notch.width + wings + 36 + ears, height: notch.height + 6 + face)
         case .expanded:
             return CGSize(width: expandedColumns >= 4 ? Self.expandedSize.width : Self.threeColumnWidth,
                           height: expandedRows >= 2 ? Self.expandedSize.height : Self.singleRowHeight)

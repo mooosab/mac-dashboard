@@ -38,8 +38,19 @@ struct IslandView: View {
                     .transition(.opacity)
             }
 
+            // Lebendiges Gesicht unter der Notch – beim Hover UND im aufgeklappten Panel.
+            // Weil die Bedingung für beide Zustände gilt, bleibt es dieselbe View:
+            // Beim Aufklappen bleibt das Gesicht an seinem Platz, das Panel wächst drumherum.
+            if mode != .idle && model.showFace {
+                FaceView(model: model)
+                    .frame(height: IslandModel.faceBand)
+                    .padding(.top, model.geometry.notchSize.height + 3)
+                    .transition(.opacity.combined(with: .scale(scale: 0.5, anchor: .top)))
+            }
+
             if mode == .expanded {
                 DashboardView(model: model)
+                    .environment(model)   // Widgets können so das Gesicht reagieren lassen
                     // Inhalt beginnt unterhalb der Notch und innerhalb der Ohren.
                     .padding(.top, model.geometry.notchSize.height + 6)
                     .padding(.horizontal, model.earRadius(for: mode) + 18)

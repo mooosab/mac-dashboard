@@ -14,6 +14,8 @@ final class IslandController {
     private let panel: NotchPanel
     /// Gemerkte Monitor-Objekte, damit sie aktiv bleiben.
     private var monitors: [Any] = []
+    /// Letzte Mausbewegungen über der Insel (zum Erkennen von "Schütteln").
+    private var recentMoves: [(time: TimeInterval, x: CGFloat)] = []
 
     /// Zusätzlicher Rand für die Panel-Größe, damit der Schatten nicht abgeschnitten wird.
     private static let shadowPadding: CGFloat = 30
@@ -54,6 +56,7 @@ final class IslandController {
             withAnimation(IslandModel.spring) {
                 self?.model.expandedRows = DashboardView.rows(for: count)
                 self?.model.expandedColumns = DashboardView.columns(for: count)
+                self?.model.showFace = settings.showFace
             }
         }
 
@@ -123,6 +126,7 @@ final class IslandController {
         // Solange ein Dialog läuft (z. B. "Ordner wählen…"), nie zuklappen –
         // sonst ginge der offene Editor samt Auswahl verloren.
         guard NSApp.modalWindow == nil else { return }
+        model.setHoverMood(nil)   // Widget-Stimmung gehört zum offenen Panel
         setMode(.idle)
         // Tastatur-Fokus an die vorherige App zurückgeben.
         if panel.isKeyWindow {
@@ -217,13 +221,50 @@ final class IslandController {
         case .idle:
             // Etwas großzügiger als die Notch selbst, damit es sich leicht "trifft".
             let hot = model.screenRect(for: .idle).insetBy(dx: -8, dy: -4)
-            if hot.contains(location) { setMode(.hover) }
+            if hot.contains(location) {
+                setMode(.hover)
+                model.pointer = location
+                if model.showFace { model.flash(.surprised, for: 0.7) }  // "Oh, hallo!"
+            }
         case .hover:
             // Etwas Spielraum, damit die Insel am Rand nicht flackert.
             let hot = model.screenRect(for: .hover).insetBy(dx: -6, dy: -6)
-            if !hot.contains(location) { setMode(.idle) }
+            if hot.contains(location) {
+                model.pointer = location   // Augen folgen der Maus
+                detectShake(at: location)
+            } else {
+                setMode(.idle)
+                model.pointer = nil
+                recentMoves.removeAll()
+            }
         case .expanded:
-            break // schließt nur per Klick außerhalb oder Esc
+            // Schließt nur per Klick außerhalb oder Esc.
+            // Das Gesicht schaut weiter der Maus hinterher – und wird auch hier beim Schütteln wütend.
+            model.pointer = location
+            detectShake(at: location)
+        }
+    }
+
+    /// Erkennt, ob die Maus wild hin und her geschüttelt wird → das Gesicht wird kurz wütend.
+    /// Kriterium: in den letzten 0,8 s mindestens 4 Richtungswechsel und über 150 pt Weg.
+    private func detectShake(at location: CGPoint) {
+        guard model.showFace else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        recentMoves.append((now, location.x))
+        recentMoves.removeAll { now - $0.time > 0.8 }
+
+        var reversals = 0, travel: CGFloat = 0, lastDirection: CGFloat = 0
+        for i in recentMoves.indices.dropFirst() {
+            let dx = recentMoves[i].x - recentMoves[i - 1].x
+            travel += abs(dx)
+            guard abs(dx) > 2 else { continue }        // winzige Zitterer ignorieren
+            let direction: CGFloat = dx > 0 ? 1 : -1
+            if lastDirection != 0 && direction != lastDirection { reversals += 1 }
+            lastDirection = direction
+        }
+        if reversals >= 4 && travel > 150 {
+            recentMoves.removeAll()
+            model.flash(.angry, for: 1.8)
         }
     }
 

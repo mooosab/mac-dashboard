@@ -5,6 +5,7 @@ struct ExamsWidget: View {
     let onEdit: (DashboardEditor) -> Void
 
     @Environment(DataStore.self) private var data
+    @Environment(IslandModel.self) private var buddy
 
     var body: some View {
         WidgetTile(
@@ -33,6 +34,11 @@ struct ExamsWidget: View {
                     .scrollIndicators(.never)
                 }
             }
+        }
+        // Maus über den Klausuren und eine steht in ≤ 3 Tagen an → der Buddy macht sich Sorgen
+        .onHover { inside in
+            let soon = data.upcomingExams(now: .now).contains { Countdown.daysBetween(.now, $0.date) <= 3 }
+            buddy.setHoverMood(inside && soon ? .worried : nil)
         }
     }
 }
