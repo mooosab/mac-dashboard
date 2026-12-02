@@ -13,6 +13,8 @@ Calendar, to-dos, prayer times, weather, projects, exams and daily goals, one ho
 
 ![Notch Dashboard: island and open panel](docs/screenshots/hero.png)
 
+<sub>All screenshots show made-up sample data.</sub>
+
 </div>
 
 ---
@@ -116,6 +118,36 @@ You can change these later in **System Settings → Privacy & Security**.
 
 Right-click the island → **Einstellungen…** → **Allgemein** → **Beim Anmelden starten**.
 
+### If macOS blocks the app
+
+> [!NOTE]
+> This doesn't happen if you build the app yourself with `./run.sh` as described above. Gatekeeper only checks apps that were *downloaded*, for example a zipped `NotchDashboard.app` someone sent you.
+
+The app is signed ad hoc and not notarized by Apple, because notarization requires a paid Apple Developer account. So when you open a downloaded copy for the first time, macOS may refuse with one of these messages:
+
+- *"NotchDashboard" cannot be opened because Apple cannot check it for malicious software*, or *"NotchDashboard" Not Opened*
+- *"NotchDashboard" is damaged and can't be opened*
+
+The app isn't broken. macOS just doesn't know who made it. Fix it with either option below.
+
+**Option A: System Settings**
+1. Try to open the app once and close the warning.
+2. Open **System Settings → Privacy & Security**.
+3. Scroll down to the message about NotchDashboard and click **Open Anyway**.
+4. Confirm with your password or Touch ID. From then on, the app opens normally.
+
+On older macOS versions, right-click the app → **Open** also works. On current macOS that shortcut no longer bypasses Gatekeeper.
+
+**Option B: Terminal**
+
+This is required if macOS says the app *"is damaged"*, because that message doesn't offer an "Open Anyway" button:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/NotchDashboard.app
+```
+
+This removes the "downloaded from the internet" flag, after which the app opens normally. Only do this for apps from a source you trust.
+
 ### Updating
 
 ```bash
@@ -206,6 +238,7 @@ Sources/NotchDashboard/
 
 - **The UI is in German only.**
 - **Permission prompts after rebuilding:** Because of the ad-hoc signature, macOS may ask for permissions again after a rebuild.
+- **Not notarized:** Downloaded copies of the app trigger a Gatekeeper warning. See [If macOS blocks the app](#if-macos-blocks-the-app).
 - **Prayer times are calculated,** so they can differ from official timetables by a minute or two. Use the per-prayer adjustment to match yours.
 - **Esc in an editor:** Esc closes the whole panel, even while an editor is open.
 

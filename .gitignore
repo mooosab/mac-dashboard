@@ -2,3 +2,6 @@
 .swiftpm/
 NotchDashboard.app/
 .DS_Store
+
+# Rohfassungen der Screenshots (bearbeitete Versionen liegen in docs/screenshots/)
+/screenshots/
