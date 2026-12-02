@@ -224,7 +224,7 @@ private struct LocationSettings: View {
             } else {
                 Section("Ort suchen") {
                     HStack {
-                        TextField("Stadt, z. B. Konstanz", text: $query)
+                        TextField("Stadt, z. B. Berlin", text: $query)
                             .onSubmit(search)
                         Button("Suchen", action: search)
                             .disabled(query.trimmingCharacters(in: .whitespaces).isEmpty || isSearching)
@@ -249,8 +249,8 @@ private struct LocationSettings: View {
                 }
 
                 Section("Oder Koordinaten eingeben") {
-                    TextField("Breitengrad (z. B. 47.66)", value: $latitude, format: .number)
-                    TextField("Längengrad (z. B. 9.17)", value: $longitude, format: .number)
+                    TextField("Breitengrad (z. B. 52.52)", value: $latitude, format: .number)
+                    TextField("Längengrad (z. B. 13.40)", value: $longitude, format: .number)
                     Button("Übernehmen") {
                         if let latitude, let longitude {
                             store.settings.manualLocation = ManualLocation(

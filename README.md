@@ -1,118 +1,214 @@
+<div align="center">
+
 # Notch Dashboard
 
-A personal macOS dashboard in the style of the iPhone's Dynamic Island. It lives right at the MacBook's notch.
+**A Dynamic Island-style dashboard that lives in your MacBook's notch.**
 
-At rest it's invisible and blends into the notch. Hover over it and it grows with a soft spring animation. Click it and it unfolds into a panel of tiles: calendar, to-dos, prayer times, weather, projects, exams and daily goals.
+Calendar, to-dos, prayer times, weather, projects, exams and daily goals, one hover away.
 
-## Features
+![macOS 26](https://img.shields.io/badge/macOS-26-black?logo=apple)
+![Swift 6.2](https://img.shields.io/badge/Swift-6.2-F05138?logo=swift&logoColor=white)
+![SwiftUI](https://img.shields.io/badge/UI-SwiftUI-0A84FF)
+![License: MIT](https://img.shields.io/badge/License-MIT-green)
 
-### The island
+![Notch Dashboard: island and open panel](docs/screenshots/hero.png)
 
-| State | Behavior |
+</div>
+
+---
+
+## Contents
+
+- [How it works](#how-it-works)
+- [Widgets](#widgets)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Settings](#settings)
+- [Privacy](#privacy)
+- [Project structure](#project-structure)
+- [Known limitations](#known-limitations)
+- [License](#license)
+
+## How it works
+
+The dashboard has three states:
+
+| State | What you see |
 |---|---|
-| **Idle** | Black and notch-sized, so it's practically invisible |
-| **Hover** | Grows slightly, with a subtle tint in your chosen color |
-| **Click** | Unfolds into the dashboard. Close it with Esc or by clicking outside |
-| **Prayer countdown** | Shows up in the closed island a few minutes before the next prayer (e.g. "Asr · 12 min"). At prayer time it shows "Jetzt: Asr", with an optional sound |
+| **Idle** | A black shape exactly the size of the notch, so it's practically invisible |
+| **Hover** | The island grows with a spring animation and picks up a subtle tint in your chosen color |
+| **Open** | Click and the island unfolds into a full panel of widgets. Press Esc or click anywhere else to close it |
+
+![Island on hover](docs/screenshots/hover.png)
+
+**Prayer countdown.** A few minutes before the next prayer, the closed island widens and counts down ("Asr · 12 min"). At prayer time it shows "Jetzt: Asr", with an optional sound, then shrinks back.
+
+![Prayer countdown in the island](docs/screenshots/prayer-countdown.png)
 
 On displays without a notch, such as an external monitor, the island appears as a small pill at the top center.
 
-### Widgets
+## Widgets
 
-- **Calendar:** today and the next 7 days from Apple Calendar, including linked accounts like Outlook. The next event is highlighted with a countdown.
-- **To-dos:** open reminders from Apple Reminders. Check them off right in the panel.
-- **Prayer times:** the five daily prayers plus sunrise, calculated offline. The next prayer is highlighted.
-- **Weather:** current conditions plus an hourly and daily forecast.
-- **Projects:** one list:
-  - *Your projects:* status, next step, deadline and progress. Link a folder to turn a project into a code project: it shows when you last worked on it and opens the folder in VS Code with one click.
-  - *More projects:* folders you recently worked on with Claude Code that aren't linked to a project yet. Click to open in VS Code, or click ⊕ to add one to your projects.
-- **Exams:** upcoming exams with a countdown in days.
-- **Daily goals:** goals you set yourself, as many as you like. Checked goals stay visible as done, and every goal resets to open at **4:00 AM** each day.
+![Dashboard panel](docs/screenshots/panel.png)
 
-With up to 6 widgets enabled the panel uses 3 columns. With 7 or more it switches to 4 columns.
+| Widget | What it shows |
+|---|---|
+| 📅 **Calendar** | Today and the next 7 days from Apple Calendar, including linked accounts like Outlook or Google. The next event is highlighted with a live countdown |
+| ✅ **To-dos** | Open reminders from Apple Reminders, which you can check off right in the panel |
+| 🌙 **Prayer times** | The five daily prayers plus sunrise, calculated offline. The next prayer is highlighted |
+| ⛅ **Weather** | Current conditions, the next hours and a few days ahead |
+| 📁 **Projects** | Your own projects with status, next step, deadline and progress. Link a folder and the project shows when you last worked on it, with one-click access to VS Code. Folders you recently opened with Claude Code show up as suggestions and can be added with ⊕ |
+| 🎓 **Exams** | Upcoming exams with a countdown in days |
+| 🎯 **Daily goals** | Goals you set yourself. Check them off during the day. They stay visible, and they reset every morning at 4:00 AM |
 
-### Settings
+Every widget can be turned on or off and reordered. The panel uses 3 columns for up to 6 widgets and 4 columns for more.
 
-Open them by right-clicking the island or with the gear icon in the panel.
+## Installation
 
-- **General:** launch at login, and the color of the island and panel
-- **Widgets:** turn widgets on or off and reorder them by drag & drop
-- **Location:** automatic via Location Services, or manual (city search or coordinates)
-- **Prayer times:** calculation method (Diyanet, MWL, ISNA …), Asr (standard or Hanafi), countdown lead time, sound, and a per-prayer minute adjustment for matching an official timetable
-- **Projects, exams and daily goals:** manage your entries
+### Requirements
 
-## Requirements
+- A Mac with **Apple Silicon** running **macOS 26**. A notch is recommended but not required.
+- **Swift 6.2**. Xcode is *not* required, the Command Line Tools are enough.
 
-- macOS 26 on Apple Silicon
-- Swift 6.2. The Command Line Tools are enough, Xcode isn't required:
-  ```bash
-  xcode-select --install
-  ```
+### 1. Install the Command Line Tools
 
-## Build & run
+Skip this step if `swift --version` already prints 6.2 or later.
 
 ```bash
-git clone <repo-url>
+xcode-select --install
+```
+
+### 2. Clone the repository
+
+```bash
+git clone https://github.com/mooosab/mac-dashboard.git
 cd mac-dashboard
+```
+
+### 3. Build and install
+
+```bash
 ./run.sh
 ```
 
-`run.sh` does the following:
-1. builds the app in release mode and packages it as `NotchDashboard.app`
-2. signs it ad hoc
-3. quits a running instance and copies the app to `/Applications`
-4. launches it from there
+The script:
+1. builds the app in release mode
+2. packages it as `NotchDashboard.app`
+3. signs it ad hoc
+4. copies it to `/Applications`
+5. launches it
 
-After that you can start it any time via Spotlight ("Notch Dashboard"), or turn on **Launch at login** in the settings.
+The first build takes a minute while Swift Package Manager fetches the dependencies.
 
-On first launch, macOS asks for access to **Calendar**, **Reminders** and **Location**.
+### 4. Grant permissions
 
-**Quit:** right-click the island → *Notch Dashboard beenden*. The app has no Dock icon.
+On first launch, macOS asks for access to:
 
-### Testing the prayer countdown
+| Permission | Used for |
+|---|---|
+| Calendars | the Calendar widget |
+| Reminders | the To-dos widget |
+| Location | prayer times and weather. You can set a city manually instead |
+
+You can change these later in **System Settings → Privacy & Security**.
+
+### 5. Optional: launch at login
+
+Right-click the island → **Einstellungen…** → **Allgemein** → **Beim Anmelden starten**.
+
+### Updating
+
+```bash
+cd mac-dashboard
+git pull
+./run.sh
+```
+
+### Uninstalling
+
+```bash
+pkill -x NotchDashboard                               # quit the app
+rm -rf /Applications/NotchDashboard.app               # remove the app
+rm -rf ~/Library/Application\ Support/NotchDashboard  # remove projects, exams, goals
+defaults delete local.notchdashboard                  # remove settings
+```
+
+If you enabled launch at login, also remove the app under **System Settings → General → Login Items**.
+
+## Usage
+
+| Action | How |
+|---|---|
+| Open the dashboard | Hover over the notch, then click |
+| Close it | Esc, or click anywhere outside |
+| Open settings | Right-click the island → **Einstellungen…**, or click the ⚙︎ in the panel |
+| Quit | Right-click the island → **Notch Dashboard beenden** |
+| Start again | Spotlight (⌘ Space) → "Notch Dashboard" |
+
+### Test the prayer countdown
 
 ```bash
 ./run.sh --prayer-test
 ```
 
-This simulates a prayer named "Test" 90 seconds after launch, so the countdown appears in the island right away.
+This simulates a prayer named "Test" 90 seconds after launch, so you can see the full countdown without waiting for a real prayer.
 
-## Data sources
+## Settings
 
-| What | Source | Note |
-|---|---|---|
-| Events and to-dos | Apple EventKit | local |
-| Prayer times | [Adhan](https://github.com/batoulapps/adhan-swift) | calculated offline |
-| Weather | [Open-Meteo](https://open-meteo.com) | free, no API key. The location is rounded to about 1 km before it's sent |
-| City search | [Open-Meteo Geocoding](https://open-meteo.com/en/docs/geocoding-api) | only the typed city name is sent |
-| Code projects | `~/.claude/projects/` | local, read from Claude Code's session files |
-| Folder activity | linked folders | local, based on the newest file modification date |
+![Settings window](docs/screenshots/settings.png)
 
-Storage:
-- **Settings** are stored in `UserDefaults` (bundle ID `local.notchdashboard`)
-- **Projects, exams and daily goals** are stored in `~/Library/Application Support/NotchDashboard/data.json`
+| Tab | Options |
+|---|---|
+| **General** | Launch at login. Island and panel color: presets or any custom color |
+| **Widgets** | Turn widgets on or off and drag to reorder them |
+| **Location** | Automatic (Location Services), or manual via city search or coordinates |
+| **Prayer times** | Calculation method (Diyanet, MWL, ISNA, Umm al-Qura and more), Asr method (standard or Hanafi), countdown lead time (5–30 min), sound, and a per-prayer minute adjustment to match your local timetable |
+| **Projects** | How many days a code folder counts as "active", and your projects |
+| **Exams** | Add, edit and delete exams |
+| **Daily goals** | Add, edit, delete and reorder goals |
+
+## Privacy
+
+Everything stays on your Mac except two requests to [Open-Meteo](https://open-meteo.com), which is free and needs no account or API key:
+
+| Data | Where it goes |
+|---|---|
+| Calendar events, reminders | read locally via EventKit, never sent anywhere |
+| Prayer times | calculated offline with [Adhan](https://github.com/batoulapps/adhan-swift) |
+| Weather | your location, rounded to about 1 km, is sent to Open-Meteo |
+| City search | only the city name you type is sent to Open-Meteo |
+| Projects | read locally from `~/.claude/projects/` and from the folders you link |
+
+Your own data is stored locally:
+- **Settings** in `UserDefaults` (`local.notchdashboard`)
+- **Projects, exams and goals** in `~/Library/Application Support/NotchDashboard/data.json`
 
 ## Project structure
 
 ```
 Sources/NotchDashboard/
-├── App/          entry point, AppDelegate, AppServices (bundles all services)
+├── App/          entry point, AppDelegate, AppServices (wires up all services)
 ├── Island/       notch panel, shape, states, mouse handling, prayer countdown
 ├── Dashboard/    panel layout, tile frame, editors
-├── Widgets/      one view per widget (Calendar, Reminders, Prayer, Weather, Projects, Exams, Goals)
-├── Services/     data sources: EventKit, location, prayer times, weather, Claude projects
+├── Widgets/      one view per widget
+├── Services/     data sources: EventKit, location, prayer times, weather, projects
 ├── Storage/      settings and JSON storage
 ├── Settings/     settings window
-└── Shared/       helpers (countdown texts, folder picker, launch at login)
+└── Shared/       helpers
 ```
 
-How it's built:
-- **UI:** SwiftUI. The window above the menu bar is a borderless AppKit `NSPanel`.
-- **Data flow:** The services are `@Observable` and are passed to the views through the SwiftUI environment.
+**How it's built:**
+- **UI:** SwiftUI. The window above the menu bar is a borderless, non-activating AppKit `NSPanel`.
+- **Data flow:** The services are `@Observable` classes, passed to the views through the SwiftUI environment.
+- **Packaging:** It's a plain Swift package with no Xcode project. `run.sh` builds the `.app` bundle by hand.
 
 ## Known limitations
 
-- **The UI is German only.**
-- **Permission prompts after rebuilding:** Because of the ad-hoc signature, macOS may ask again for Calendar and Location access after each rebuild.
-- **Prayer times are calculated,** so they can differ from official timetables by a minute or two. Use the minute adjustment in the settings to match them.
-- **Esc in an editor:** Esc closes the whole panel, even while you're editing a project, exam or goal.
+- **The UI is in German only.**
+- **Permission prompts after rebuilding:** Because of the ad-hoc signature, macOS may ask for permissions again after a rebuild.
+- **Prayer times are calculated,** so they can differ from official timetables by a minute or two. Use the per-prayer adjustment to match yours.
+- **Esc in an editor:** Esc closes the whole panel, even while an editor is open.
+
+## License
+
+[MIT](LICENSE) © 2026 Musab Yaman
