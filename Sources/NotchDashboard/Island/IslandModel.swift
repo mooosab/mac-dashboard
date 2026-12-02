@@ -75,6 +75,19 @@ final class IslandModel {
     private(set) var hops = 0
     /// Zähler für große Feiern (jede Erhöhung = drei schnelle Hüpfer hintereinander).
     private(set) var celebrations = 0
+    /// Zähler: schnelle Mausbewegung über der Insel (weckt den schlafenden Buddy).
+    private(set) var nudges = 0
+    /// Schläft der Buddy gerade (bzw. döst weg)? Dann macht Schütteln ihn nicht wütend.
+    @ObservationIgnored var isAsleep = false
+    @ObservationIgnored private var lastNudge: TimeInterval = 0
+
+    /// Meldet eine schnelle Mausbewegung (höchstens alle 0,3 s).
+    func nudge() {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastNudge > 0.3 else { return }
+        lastNudge = now
+        nudges += 1
+    }
 
     /// Reaktion auf eine Aktion, z. B. "Ziel erledigt": kurze Stimmung, optional mit Hüpfer.
     func react(_ mood: FaceMood, for seconds: Double = 1.5, hop: Bool = false) {

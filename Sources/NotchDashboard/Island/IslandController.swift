@@ -232,6 +232,7 @@ final class IslandController {
             if hot.contains(location) {
                 model.pointer = location   // Augen folgen der Maus
                 detectShake(at: location)
+                detectFastMove(at: location)
             } else {
                 setMode(.idle)
                 model.pointer = nil
@@ -242,13 +243,29 @@ final class IslandController {
             // Das Gesicht schaut weiter der Maus hinterher – und wird auch hier beim Schütteln wütend.
             model.pointer = location
             detectShake(at: location)
+            detectFastMove(at: location)
         }
+    }
+
+    /// Letzte Mausposition + Zeit, um die Geschwindigkeit zu messen.
+    private var lastMove: (time: TimeInterval, point: CGPoint)?
+
+    /// Erkennt eine schnelle Mausbewegung (über ca. 1400 pt/s) → weckt den schlafenden Buddy.
+    private func detectFastMove(at point: CGPoint) {
+        let now = ProcessInfo.processInfo.systemUptime
+        defer { lastMove = (now, point) }
+        guard let last = lastMove else { return }
+        let dt = now - last.time
+        guard dt > 0, dt < 0.1 else { return }   // nur direkt aufeinanderfolgende Bewegungen
+        let speed = hypot(point.x - last.point.x, point.y - last.point.y) / dt
+        if speed > 1400 { model.nudge() }
     }
 
     /// Erkennt, ob die Maus wild hin und her geschüttelt wird → das Gesicht wird kurz wütend.
     /// Kriterium: in den letzten 0,8 s mindestens 4 Richtungswechsel und über 150 pt Weg.
     private func detectShake(at location: CGPoint) {
-        guard model.showFace else { return }
+        // Nachts (müde oder schlafend) wird er nicht wütend – schlafend wird er stattdessen geweckt.
+        guard model.showFace, !model.isAsleep, !BuddyTime.isNight(.now) else { return }
         let now = ProcessInfo.processInfo.systemUptime
         recentMoves.append((now, location.x))
         recentMoves.removeAll { now - $0.time > 0.8 }

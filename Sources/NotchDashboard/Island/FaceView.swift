@@ -1,5 +1,21 @@
 import SwiftUI
 
+// MARK: - Tageszeit des Buddys
+
+/// Wann ist für den Buddy "Nacht"? An einer Stelle, damit Gesicht und Maus-Erkennung
+/// (z. B. "nachts nicht wütend werden") dieselbe Regel nutzen.
+enum BuddyTime {
+    /// Testmodus: `./run.sh --sleepy-test` → immer "Nacht", Gähnen/Einnicken alle paar Sekunden.
+    static let sleepyTest = CommandLine.arguments.contains("--sleepy-test")
+
+    /// Nachtzeit: 23:00 bis 4:59 Uhr (im Testmodus immer).
+    static func isNight(_ date: Date) -> Bool {
+        if sleepyTest { return true }
+        let hour = Calendar.current.component(.hour, from: date)
+        return hour >= 23 || hour < 5
+    }
+}
+
 // MARK: - Stimmungen
 
 /// Die Gesichtsausdrücke des kleinen Gesichts in der Insel.
@@ -12,6 +28,11 @@ enum FaceMood: Equatable, CaseIterable, Sendable {
     case angry      // Maus wird wild über dem Gesicht geschüttelt
     case sleepy     // spät abends / nachts
     case worried    // besorgt (z. B. Klausur in wenigen Tagen)
+    case yawning    // gähnt (nachts, zufällig)
+    case drowsy     // Augen werden schwer (erste Phase vom Einnicken)
+    case fighting   // reißt sich zusammen: Augen kurz auf, Kopf zuckt hoch
+    case nodding    // nickt halb weg (Kopf sackt schon etwas ab)
+    case dozing     // ist kurz eingenickt (nachts, zufällig)
 
     /// Wie weit die Augen geöffnet sind (1 = normal).
     var eyeOpenness: CGFloat {
@@ -22,6 +43,11 @@ enum FaceMood: Equatable, CaseIterable, Sendable {
         case .sad: 0.85
         case .angry: 0.7
         case .sleepy: 0.3
+        case .yawning: 0.1   // Augen zusammengekniffen
+        case .drowsy: 0.13   // Augen fallen fast zu
+        case .fighting: 0.6  // mühsam aufgerissen
+        case .nodding: 0.08
+        case .dozing: 0.06   // Augen zu
         }
     }
 
@@ -36,11 +62,28 @@ enum FaceMood: Equatable, CaseIterable, Sendable {
         case .sad: -0.7
         case .angry: -0.4
         case .sleepy: 0.15
+        case .yawning: 0
+        case .drowsy: 0.1
+        case .fighting: 0.05
+        case .nodding: 0.08
+        case .dozing: 0.05
         }
     }
 
     /// Offener, runder Mund ("Oh!").
-    var mouthOpen: CGFloat { self == .surprised ? 1 : 0 }
+    var mouthOpen: CGFloat {
+        switch self {
+        case .surprised: 1
+        case .yawning: 1.15
+        default: 0
+        }
+    }
+
+    /// Wie hoch (statt rund) der offene Mund ist: Gähnen = hohes, schmales Oval.
+    var mouthStretch: CGFloat { self == .yawning ? 1.8 : 1 }
+
+    /// Augen als geschlossene Bögen (∪) – beim Gähnen und im Schlaf.
+    var closedEyes: Bool { self == .yawning || self == .dozing }
 
     /// Neigung der Augenbrauen (nil = keine Brauen sichtbar).
     /// Positiv: innere Enden nach unten (wütend), negativ: nach oben (traurig).
@@ -67,6 +110,8 @@ struct FaceDrawing: View {
     var hops = 0
     /// Zähler: Jede Erhöhung = drei schnelle Hüpfer (große Feier).
     var celebrations = 0
+    /// Im Schlaf: Kopf hebt/senkt sich leicht (Atmen).
+    var breathIn = false
 
     private let eyeSpacing: CGFloat = 11
     private let color = Color.white
@@ -89,12 +134,15 @@ struct FaceDrawing: View {
             .offset(x: look.width, y: -3 + look.height)
 
             // Mund
-            MouthShape(curve: mood.mouthCurve, open: mood.mouthOpen)
+            MouthShape(curve: mood.mouthCurve, open: mood.mouthOpen, stretch: mood.mouthStretch)
                 .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                 .frame(width: 13, height: 5)
                 .offset(x: look.width * 0.4, y: 8 + look.height * 0.4)
         }
         .frame(width: 44, height: 30)
+        // Eingenickt: Kopf sackt etwas nach unten und kippt leicht zur Seite
+        .rotationEffect(.degrees(headTilt))
+        .offset(y: headDrop + (mood == .dozing && breathIn ? -0.8 : 0))
         // Kleiner Freudensprung: hoch, dann federnd zurück
         .keyframeAnimator(initialValue: 0.0, trigger: hops) { content, y in
             content.offset(y: y)
@@ -114,9 +162,29 @@ struct FaceDrawing: View {
             SpringKeyframe(0, duration: 0.3, spring: .bouncy)
         }
         // Weiche, leicht federnde Übergänge zwischen Stimmungen
-        .animation(.spring(response: 0.32, dampingFraction: 0.6), value: mood)
+        // (Stimmungswechsel werden dort animiert, wo sie ausgelöst werden – mit passendem Tempo.)
         .animation(.easeInOut(duration: 0.07), value: isBlinking)
         .animation(.interactiveSpring(response: 0.22, dampingFraction: 0.8), value: look)
+    }
+
+    /// Kopfneigung je nach Phase (Grad).
+    private var headTilt: Double {
+        switch mood {
+        case .dozing: -10
+        case .nodding: -5
+        default: 0
+        }
+    }
+
+    /// Kopf nach unten (+) bzw. oben (−), in Punkten.
+    private var headDrop: CGFloat {
+        switch mood {
+        case .dozing: 3.5
+        case .nodding: 1.8
+        case .yawning: -1.5
+        case .fighting: -1.2   // zuckt kurz hoch
+        default: 0
+        }
     }
 
     private var brow: some View {
@@ -130,7 +198,11 @@ struct FaceDrawing: View {
             RoundedRectangle(cornerRadius: 3, style: .continuous)
                 .fill(color)
                 .frame(width: 6, height: max(9 * openness, 1.2))
-                .opacity(mood == .joyful ? 0 : 1)
+                .opacity(mood == .joyful || mood.closedEyes ? 0 : 1)
+            ClosedEyeShape()
+                .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                .frame(width: 7, height: 3)
+                .opacity(mood.closedEyes ? 1 : 0)
             HappyEyeShape()
                 .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                 .frame(width: 7, height: 4)
@@ -144,10 +216,12 @@ struct FaceDrawing: View {
 struct MouthShape: Shape {
     var curve: CGFloat
     var open: CGFloat
+    /// Höhe des offenen Munds im Verhältnis zur Breite (1 = rund, 2 = hohes Oval).
+    var stretch: CGFloat = 1
 
-    var animatableData: AnimatablePair<CGFloat, CGFloat> {
-        get { AnimatablePair(curve, open) }
-        set { curve = newValue.first; open = newValue.second }
+    var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
+        get { AnimatablePair(curve, AnimatablePair(open, stretch)) }
+        set { curve = newValue.first; open = newValue.second.first; stretch = newValue.second.second }
     }
 
     func path(in r: CGRect) -> Path {
@@ -162,7 +236,7 @@ struct MouthShape: Shape {
         }
         // "O"-Mund
         if open > 0.01 {
-            let ow = r.width * 0.45 * open, oh = r.height * 1.3 * open
+            let ow = r.width * (stretch > 1 ? 0.58 : 0.45) * open, oh = r.height * 1.3 * open * stretch
             p.addEllipse(in: CGRect(x: r.midX - ow / 2, y: r.midY - oh / 2, width: ow, height: oh))
         }
         return p
@@ -170,6 +244,16 @@ struct MouthShape: Shape {
 }
 
 /// Geschlossenes, lachendes Auge: ein Bogen nach oben (^).
+/// Geschlossenes Auge: ein Bogen nach unten (∪) – beim Gähnen und im Schlaf.
+struct ClosedEyeShape: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: r.minX, y: r.minY))
+        p.addQuadCurve(to: CGPoint(x: r.maxX, y: r.minY), control: CGPoint(x: r.midX, y: r.maxY + r.height * 0.35))
+        return p
+    }
+}
+
 struct HappyEyeShape: Shape {
     func path(in r: CGRect) -> Path {
         var p = Path()
@@ -188,24 +272,44 @@ struct FaceView: View {
     @Environment(EventKitService.self) private var eventKit
     @Environment(DataStore.self) private var data
     @State private var isBlinking = false
+    /// Nachts: gerade gähnen / eingenickt / aufgeschreckt (nil = einfach müde).
+    @State private var nightMood: FaceMood?
+    /// Beim Aufschrecken: hektischer Blick nach links/rechts (überschreibt den Maus-Blick).
+    @State private var panicLook: CGSize?
+    /// Wird gesetzt, wenn die Maus schnell bewegt wird, während er wegdöst oder schläft.
+    @State private var wakeRequested = false
+    /// Atmen im Schlaf (wechselt alle ~1,5 s).
+    @State private var breathIn = false
+
 
     var body: some View {
         // Jede Minute neu bewerten (z. B. "müde" ab 23 Uhr, Tagesziele um 4 Uhr zurückgesetzt).
         TimelineView(.periodic(from: .now, by: 60)) { context in
             // Vorrang: kurze Reaktion (z. B. Ziel erledigt) > Maus über einem Widget > Situation
-            FaceDrawing(mood: model.transientMood ?? model.hoverMood ?? baseMood(now: context.date),
-                        look: lookOffset,
+            FaceDrawing(mood: model.transientMood ?? model.hoverMood ?? nightMood ?? baseMood(now: context.date),
+                        look: panicLook ?? lookOffset,
                         isBlinking: isBlinking,
                         hops: model.hops,
-                        celebrations: model.celebrations)
+                        celebrations: model.celebrations,
+                        breathIn: breathIn)
         }
         .task { await blinkLoop() }
+        .task { await nightLoop() }
+        // Schnelle Mausbewegung: weckt ihn, falls er gerade wegdöst oder schläft
+        .onChange(of: model.nudges) {
+            if let mood = nightMood, [.drowsy, .fighting, .nodding, .dozing].contains(mood) {
+                wakeRequested = true
+            }
+        }
+        // Dem Controller sagen, ob er gerade schläft (dann kein "wütend" durch Schütteln)
+        .onChange(of: nightMood) { _, mood in
+            model.isAsleep = [.drowsy, .fighting, .nodding, .dozing].contains(mood)
+        }
     }
 
     /// Stimmung aus der Situation – wenn gerade keine kurzzeitige Stimmung aktiv ist.
     private func baseMood(now: Date) -> FaceMood {
-        let hour = Calendar.current.component(.hour, from: now)
-        if hour >= 23 || hour < 5 { return .sleepy }
+        if BuddyTime.isNight(now) { return .sleepy }
 
         if !data.goals.isEmpty, data.goals.allSatisfy({ $0.isCompleted(at: now) }) { return .joyful }
 
@@ -216,6 +320,92 @@ struct FaceView: View {
         if hasOverdue { return .sad }
 
         return .happy
+    }
+
+    // MARK: Nachts: gähnen und einnicken
+
+    /// Nachts macht der Buddy ab und zu etwas: gähnen oder kurz einnicken.
+    /// Normal alle 10–25 s zufällig; im Testmodus abwechselnd alle 3–5 s.
+    private func nightLoop() async {
+        var nextIsYawn = true
+        while !Task.isCancelled {
+            let pause = BuddyTime.sleepyTest ? Double.random(in: 3...5) : Double.random(in: 10...25)
+            try? await Task.sleep(for: .seconds(pause))
+            // Nur wenn er gerade wirklich "einfach müde" ist – nicht während einer Reaktion.
+            guard BuddyTime.isNight(.now), model.transientMood == nil, model.hoverMood == nil else { continue }
+
+            let yawn = BuddyTime.sleepyTest ? nextIsYawn : Bool.random()
+            nextIsYawn.toggle()
+            if yawn { await yawnOnce() } else { await dozeOff() }
+        }
+    }
+
+    /// Gähnen: Augen zu, Mund weit auf – dann wieder müde.
+    private func yawnOnce() async {
+        setNightMood(.yawning, animation: .easeInOut(duration: 0.9))   // Mund geht langsam auf
+        try? await Task.sleep(for: .seconds(1.9))                       // 0,9 s auf + 1 s halten
+        setNightMood(nil, animation: .easeInOut(duration: 0.7))         // langsam wieder zu
+    }
+
+    /// Einnicken: kämpft gegen den Schlaf, verliert, schläft 6–10 s (atmet dabei),
+    /// schreckt auf und schaut sich panisch um. Schnelle Mausbewegung weckt ihn jederzeit.
+    private func dozeOff() async {
+        wakeRequested = false
+
+        // 1. Kampf gegen den Schlaf (ca. 8 s) – bricht ab, sobald er geweckt wird
+        let steps: [(FaceMood, Animation, Double)] = [
+            (.drowsy,   .easeInOut(duration: 1.4), 1.8),                            // Augen werden schwer
+            (.fighting, .spring(response: 0.16, dampingFraction: 0.55), 0.7),       // Ruck! Augen auf
+            (.drowsy,   .easeInOut(duration: 1.6), 1.2),                            // ...werden wieder schwer
+            (.nodding,  .easeInOut(duration: 1.2), 1.4),                            // nickt halb weg
+            (.fighting, .spring(response: 0.16, dampingFraction: 0.55), 0.6),       // Ruck! nochmal wach
+            (.nodding,  .easeInOut(duration: 1.6), 1.3),                            // nickt wieder weg
+            (.dozing,   .easeInOut(duration: 2.2), 2.2),                            // verliert: Kopf sackt ganz ab
+        ]
+        for (mood, animation, wait) in steps {
+            setNightMood(mood, animation: animation)
+            if await sleepUnlessWoken(wait) { return await wakeUp() }
+        }
+
+        // 2. Schlafen: 6–10 s, dabei ruhig atmen
+        let sleepEnd = Date.now.addingTimeInterval(Double.random(in: 6...10))
+        while Date.now < sleepEnd {
+            withAnimation(.easeInOut(duration: 1.4)) { breathIn.toggle() }
+            if await sleepUnlessWoken(1.5) { break }
+        }
+        withAnimation(.easeOut(duration: 0.2)) { breathIn = false }
+
+        // 3. Aufwachen
+        await wakeUp()
+    }
+
+    /// Aufschrecken, hektisch umschauen (links – rechts – links), wieder müde werden.
+    private func wakeUp() async {
+        wakeRequested = false
+        setNightMood(.surprised, animation: .spring(response: 0.18, dampingFraction: 0.5))
+        try? await Task.sleep(for: .milliseconds(150))
+        for x in [-3.5, 3.5, -3.5] {
+            withAnimation(.easeOut(duration: 0.14)) { panicLook = CGSize(width: x, height: -0.5) }
+            try? await Task.sleep(for: .milliseconds(220))
+        }
+        withAnimation(.easeOut(duration: 0.2)) { panicLook = nil }
+        try? await Task.sleep(for: .milliseconds(350))
+        setNightMood(nil, animation: .easeInOut(duration: 0.9))   // ...und wieder müde
+    }
+
+    /// Wartet `seconds`, prüft dabei alle 0,1 s, ob er geweckt wurde.
+    /// Gibt `true` zurück, wenn er geweckt wurde.
+    private func sleepUnlessWoken(_ seconds: Double) async -> Bool {
+        let end = Date.now.addingTimeInterval(seconds)
+        while Date.now < end {
+            if wakeRequested || Task.isCancelled { return true }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return wakeRequested
+    }
+
+    private func setNightMood(_ mood: FaceMood?, animation: Animation) {
+        withAnimation(animation) { nightMood = mood }
     }
 
     /// Richtung vom Gesicht zur Maus → kleine Verschiebung der Augen.
