@@ -1,52 +1,55 @@
 # Notch Dashboard
 
-Ein persönliches Dashboard für macOS im Stil der iPhone-„Dynamic Island“. Es sitzt direkt an der Notch des MacBooks.
+A personal macOS dashboard in the style of the iPhone's Dynamic Island. It lives right at the MacBook's notch.
 
-Im Ruhezustand ist die Insel unsichtbar und verschmilzt mit der Notch. Fährt man mit der Maus darüber, wächst sie mit einer weichen Animation. Ein Klick klappt sie zu einem Panel mit Kacheln auf: Termine, To-dos, Gebetszeiten, Wetter, Projekte und Klausuren.
+At rest it's invisible and blends into the notch. Hover over it and it grows with a soft spring animation. Click it and it unfolds into a panel of tiles: calendar, to-dos, prayer times, weather, projects, exams and daily goals.
 
-## Funktionen
+## Features
 
-### Die Insel
+### The island
 
-| Zustand | Verhalten |
+| State | Behavior |
 |---|---|
-| **Ruhezustand** | Schwarz und so groß wie die Notch, dadurch fast unsichtbar |
-| **Hover** | Wird etwas größer und zeigt einen dunklen Schimmer in der gewählten Farbe |
-| **Klick** | Klappt zum Dashboard auf. Esc oder ein Klick außerhalb schließt es wieder |
-| **Gebets-Countdown** | Erscheint X Minuten vor dem nächsten Gebet direkt in der geschlossenen Insel (z. B. „Asr · 12 min“). Zur Gebetszeit zeigt sie „Jetzt: Asr“, auf Wunsch mit Hinweiston |
+| **Idle** | Black and notch-sized, so it's practically invisible |
+| **Hover** | Grows slightly, with a subtle tint in your chosen color |
+| **Click** | Unfolds into the dashboard. Close it with Esc or by clicking outside |
+| **Prayer countdown** | Shows up in the closed island a few minutes before the next prayer (e.g. "Asr · 12 min"). At prayer time it shows "Jetzt: Asr", with an optional sound |
 
-Auf Bildschirmen ohne Notch, etwa einem externen Monitor, erscheint die Insel als kleine Pille oben in der Mitte.
+On displays without a notch, such as an external monitor, the island appears as a small pill at the top center.
 
 ### Widgets
 
-- **Kalender:** heute und die nächsten 7 Tage aus Apple Kalender (auch eingebundene Accounts wie Outlook). Der nächste Termin ist mit Countdown hervorgehoben.
-- **To-dos:** offene Erinnerungen aus Apple Erinnerungen, direkt abhakbar.
-- **Gebetszeiten:** alle fünf Gebete und der Sonnenaufgang, offline berechnet. Das nächste Gebet ist hervorgehoben.
-- **Wetter:** aktuelle Lage, Vorschau für die nächsten Stunden und Tage.
-- **Projekte:**
-  - *Code-Projekte (automatisch):* Ordner, in denen zuletzt mit Claude Code gearbeitet wurde. Ein Klick öffnet den Ordner in VS Code.
-  - *Eigene Projekte:* Status, nächster Schritt, Deadline und Fortschritt, optional mit einem Code-Ordner verknüpft.
-- **Klausuren:** Prüfungen mit Countdown in Tagen.
+- **Calendar:** today and the next 7 days from Apple Calendar, including linked accounts like Outlook. The next event is highlighted with a countdown.
+- **To-dos:** open reminders from Apple Reminders. Check them off right in the panel.
+- **Prayer times:** the five daily prayers plus sunrise, calculated offline. The next prayer is highlighted.
+- **Weather:** current conditions plus an hourly and daily forecast.
+- **Projects:** one list:
+  - *Your projects:* status, next step, deadline and progress. Link a folder to turn a project into a code project: it shows when you last worked on it and opens the folder in VS Code with one click.
+  - *More projects:* folders you recently worked on with Claude Code that aren't linked to a project yet. Click to open in VS Code, or click ⊕ to add one to your projects.
+- **Exams:** upcoming exams with a countdown in days.
+- **Daily goals:** goals you set yourself, as many as you like. Checked goals stay visible as done, and every goal resets to open at **4:00 AM** each day.
 
-### Einstellungen
+With up to 6 widgets enabled the panel uses 3 columns. With 7 or more it switches to 4 columns.
 
-Zu öffnen per Rechtsklick auf die Insel oder über das Zahnrad im Panel.
+### Settings
 
-- **Design:** Farbe der Insel und des Panels
-- **Widgets:** ein- und ausschalten, Reihenfolge per Drag & Drop
-- **Standort:** automatisch über die Ortungsdienste oder manuell (Stadtsuche oder Koordinaten)
-- **Gebetszeiten:** Berechnungsmethode (Diyanet, MWL, ISNA …), Asr (Standard/Hanafi), Vorlaufzeit für den Countdown, Ton, Minuten-Korrektur pro Gebet
-- **Projekte und Klausuren** verwalten
+Open them by right-clicking the island or with the gear icon in the panel.
 
-## Voraussetzungen
+- **General:** launch at login, and the color of the island and panel
+- **Widgets:** turn widgets on or off and reorder them by drag & drop
+- **Location:** automatic via Location Services, or manual (city search or coordinates)
+- **Prayer times:** calculation method (Diyanet, MWL, ISNA …), Asr (standard or Hanafi), countdown lead time, sound, and a per-prayer minute adjustment for matching an official timetable
+- **Projects, exams and daily goals:** manage your entries
 
-- macOS 26 auf Apple Silicon
-- Swift 6.2. Die Command Line Tools reichen, Xcode wird nicht benötigt:
+## Requirements
+
+- macOS 26 on Apple Silicon
+- Swift 6.2. The Command Line Tools are enough, Xcode isn't required:
   ```bash
   xcode-select --install
   ```
 
-## Bauen und starten
+## Build & run
 
 ```bash
 git clone <repo-url>
@@ -54,54 +57,62 @@ cd mac-dashboard
 ./run.sh
 ```
 
-`run.sh` baut die App im Release-Modus, packt sie als `NotchDashboard.app`, signiert sie ad-hoc und startet sie neu. Eine bereits laufende Instanz wird vorher beendet.
+`run.sh` does the following:
+1. builds the app in release mode and packages it as `NotchDashboard.app`
+2. signs it ad hoc
+3. quits a running instance and copies the app to `/Applications`
+4. launches it from there
 
-Beim ersten Start fragt macOS nach dem Zugriff auf **Kalender**, **Erinnerungen** und **Standort**.
+After that you can start it any time via Spotlight ("Notch Dashboard"), or turn on **Launch at login** in the settings.
 
-**Beenden:** Rechtsklick auf die Insel → *Notch Dashboard beenden*. Die App hat kein Dock-Icon.
+On first launch, macOS asks for access to **Calendar**, **Reminders** and **Location**.
 
-### Gebets-Countdown testen
+**Quit:** right-click the island → *Notch Dashboard beenden*. The app has no Dock icon.
+
+### Testing the prayer countdown
 
 ```bash
 ./run.sh --prayer-test
 ```
 
-Simuliert ein Gebet „Test“ 90 Sekunden nach dem Start. Der Countdown erscheint sofort in der Insel.
+This simulates a prayer named "Test" 90 seconds after launch, so the countdown appears in the island right away.
 
-## Datenquellen
+## Data sources
 
-| Was | Woher | Hinweis |
+| What | Source | Note |
 |---|---|---|
-| Termine und To-dos | Apple EventKit | lokal |
-| Gebetszeiten | [Adhan](https://github.com/batoulapps/adhan-swift) | offline berechnet |
-| Wetter | [Open-Meteo](https://open-meteo.com) | kostenlos, kein API-Key. Der Standort wird auf ca. 1 km gerundet gesendet |
-| Stadtsuche | [Open-Meteo Geocoding](https://open-meteo.com/en/docs/geocoding-api) | es wird nur der eingegebene Ortsname gesendet |
-| Code-Projekte | `~/.claude/projects/` | lokal, aus den Session-Dateien von Claude Code |
+| Events and to-dos | Apple EventKit | local |
+| Prayer times | [Adhan](https://github.com/batoulapps/adhan-swift) | calculated offline |
+| Weather | [Open-Meteo](https://open-meteo.com) | free, no API key. The location is rounded to about 1 km before it's sent |
+| City search | [Open-Meteo Geocoding](https://open-meteo.com/en/docs/geocoding-api) | only the typed city name is sent |
+| Code projects | `~/.claude/projects/` | local, read from Claude Code's session files |
+| Folder activity | linked folders | local, based on the newest file modification date |
 
-Gespeichert werden:
-- **Einstellungen** in `UserDefaults` (Bundle-ID `local.notchdashboard`)
-- **Eigene Projekte und Klausuren** in `~/Library/Application Support/NotchDashboard/data.json`
+Storage:
+- **Settings** are stored in `UserDefaults` (bundle ID `local.notchdashboard`)
+- **Projects, exams and daily goals** are stored in `~/Library/Application Support/NotchDashboard/data.json`
 
-## Projektstruktur
+## Project structure
 
 ```
 Sources/NotchDashboard/
-├── App/          Einstieg, AppDelegate, AppServices (bündelt alle Services)
-├── Island/       Notch-Panel, Form, Zustände, Maus-Erkennung, Gebets-Countdown
-├── Dashboard/    Panel-Layout, Kachel-Rahmen, Editoren
-├── Widgets/      eine View pro Widget (Calendar, Reminders, Prayer, Weather, Projects, Exams)
-├── Services/     Datenquellen: EventKit, Standort, Gebetszeiten, Wetter, Claude-Projekte
-├── Storage/      Einstellungen und JSON-Speicher
-├── Settings/     Einstellungsfenster
-└── Shared/       Hilfsfunktionen (z. B. Countdown-Texte)
+├── App/          entry point, AppDelegate, AppServices (bundles all services)
+├── Island/       notch panel, shape, states, mouse handling, prayer countdown
+├── Dashboard/    panel layout, tile frame, editors
+├── Widgets/      one view per widget (Calendar, Reminders, Prayer, Weather, Projects, Exams, Goals)
+├── Services/     data sources: EventKit, location, prayer times, weather, Claude projects
+├── Storage/      settings and JSON storage
+├── Settings/     settings window
+└── Shared/       helpers (countdown texts, folder picker, launch at login)
 ```
 
-Die Architektur:
-- **Oberfläche:** SwiftUI. Das Fenster über der Menüleiste ist ein randloses `NSPanel` aus AppKit.
-- **Datenfluss:** Die Services sind `@Observable` und werden über die SwiftUI-Environment an die Views gereicht.
+How it's built:
+- **UI:** SwiftUI. The window above the menu bar is a borderless AppKit `NSPanel`.
+- **Data flow:** The services are `@Observable` and are passed to the views through the SwiftUI environment.
 
-## Bekannte Einschränkungen
+## Known limitations
 
-- **Berechtigungen nach dem Neubauen:** Wegen der Ad-hoc-Signatur kann macOS nach jedem Neubau erneut nach Kalender- und Standort-Zugriff fragen.
-- **Gebetszeiten:** Sie werden berechnet und können von offiziellen Tabellen um 1–2 Minuten abweichen. Mit der Minuten-Korrektur in den Einstellungen lassen sie sich angleichen.
-- **Esc im Editor:** Esc schließt das ganze Panel, auch während ein Projekt oder eine Klausur bearbeitet wird.
+- **The UI is German only.**
+- **Permission prompts after rebuilding:** Because of the ad-hoc signature, macOS may ask again for Calendar and Location access after each rebuild.
+- **Prayer times are calculated,** so they can differ from official timetables by a minute or two. Use the minute adjustment in the settings to match them.
+- **Esc in an editor:** Esc closes the whole panel, even while you're editing a project, exam or goal.
