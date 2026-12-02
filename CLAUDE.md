@@ -71,9 +71,11 @@ Alle Widgets lassen sich in den Einstellungen **ein-/ausschalten** und **per Dra
 - Flüssige, iPhone-artige Animationen (Spring), nichts Hektisches
 - Kacheln im Panel, gut lesbar, nicht überladen
 
-## Ideen für später (noch nicht umgesetzt)
+## Ideen für später
 
-- **LLM-Tagesbriefing:** Beim Start der App eine kurze KI-Zusammenfassung des Tages (Termine, To-dos, Projekte, Deadlines, Klausuren). Vorschlag: Apple Foundation Models (on-device, privat, kostenlos), optional später eine Cloud-API.
+Geplante Neuerungen stehen als **GitHub Issues** im (öffentlichen) Repo: https://github.com/mooosab/mac-dashboard/issues
+– aktuell #1 Englische Oberfläche, #2 Projekt mit einem Klick erledigen, #3 KI-Tagesbriefing, #4 Esc im Editor, #5 Notarisierung.
+Neue Ideen dort als Issue anlegen; beim Umsetzen im Commit „Closes #N" schreiben. Private Ideen (nicht für die Öffentlichkeit) nicht als Issue, sondern nur lokal festhalten.
 
 ## Vorgehen
 
