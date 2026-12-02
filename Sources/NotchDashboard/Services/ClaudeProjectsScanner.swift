@@ -20,6 +20,8 @@ struct CodeProject: Identifiable, Equatable, Sendable {
 final class ClaudeProjectsScanner {
     /// Alle gefundenen Projekte (neueste zuerst), unabhängig vom Zeitraum.
     private(set) var all: [CodeProject] = []
+    /// Letzte Dateiänderung in verknüpften Ordnern (auch ohne Claude Code).
+    private(set) var folderActivity: [String: Date] = [:]
     /// Zeitraum für "aktiv" in Tagen (einstellbar ab Phase 5).
     var activeDays = 7
 
@@ -35,22 +37,40 @@ final class ClaudeProjectsScanner {
         all.first { $0.path == path }
     }
 
+    /// Letzte Aktivität eines Ordners: das Neuere aus Claude-Code-Session und Dateiänderung.
+    func lastActivity(for path: String) -> Date? {
+        [project(at: path)?.lastActive, folderActivity[path]].compactMap { $0 }.max()
+    }
+
     /// Neu einlesen (im Hintergrund, damit die UI nicht hängt).
-    func refresh() {
+    /// `linkedPaths`: verknüpfte Ordner eigener Projekte – deren Dateien werden zusätzlich geprüft.
+    func refresh(linkedPaths: [String] = []) {
         guard !isScanning else { return }
         isScanning = true
         Task {
             let result = await Self.scan()
+            var activity: [String: Date] = [:]
+            for path in Set(linkedPaths) {
+                if let date = await Self.newestFileDate(in: path) {
+                    activity[path] = date
+                }
+            }
             all = result
+            folderActivity = activity
             isScanning = false
         }
     }
 
-    /// Öffnet den Ordner in VS Code.
+    /// Öffnet ein Code-Projekt in VS Code.
     func openInVSCode(_ project: CodeProject) {
+        openInVSCode(path: project.path)
+    }
+
+    /// Öffnet einen beliebigen Ordner in VS Code.
+    func openInVSCode(path: String) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-        process.arguments = ["-a", "Visual Studio Code", project.path]
+        process.arguments = ["-a", "Visual Studio Code", path]
         do {
             try process.run()
         } catch {
@@ -97,6 +117,41 @@ final class ClaudeProjectsScanner {
         return lastActiveByPath
             .map { CodeProject(path: $0.key, lastActive: $0.value) }
             .sorted { $0.lastActive > $1.lastActive }
+    }
+
+    /// Jüngstes Änderungsdatum einer Datei im Ordner (im Hintergrund).
+    @concurrent
+    nonisolated private static func newestFileDate(in path: String) async -> Date? {
+        findNewestFileDate(in: path)
+    }
+
+    /// Durchsucht den Ordner nach der zuletzt geänderten Datei.
+    /// Große Hilfsordner (Build-Ergebnisse, Abhängigkeiten) und versteckte Dateien
+    /// werden übersprungen – sie sagen nichts darüber, wann DU zuletzt gearbeitet hast.
+    nonisolated private static func findNewestFileDate(in path: String) -> Date? {
+        let skip: Set<String> = ["node_modules", "build", "dist", "DerivedData", "venv", "__pycache__", "Pods"]
+        let keys: [URLResourceKey] = [.contentModificationDateKey, .isDirectoryKey]
+        guard let enumerator = FileManager.default.enumerator(
+            at: URL(fileURLWithPath: path),
+            includingPropertiesForKeys: keys,
+            options: [.skipsHiddenFiles, .skipsPackageDescendants] // versteckt = z. B. .git, .build
+        ) else { return nil }
+
+        var newest: Date?
+        var checked = 0
+        while let url = enumerator.nextObject() as? URL {
+            checked += 1
+            if checked > 5000 { break } // Obergrenze, damit riesige Ordner nicht ewig dauern
+            guard let values = try? url.resourceValues(forKeys: Set(keys)) else { continue }
+            if values.isDirectory == true {
+                if skip.contains(url.lastPathComponent) { enumerator.skipDescendants() }
+                continue
+            }
+            if let date = values.contentModificationDate, date > (newest ?? .distantPast) {
+                newest = date
+            }
+        }
+        return newest
     }
 
     /// Liest die ersten ~256 KB einer Session-Datei und sucht die erste Zeile mit "cwd".

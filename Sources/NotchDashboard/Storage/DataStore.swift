@@ -55,6 +55,33 @@ struct Exam: Identifiable, Codable, Equatable, Sendable {
     }
 }
 
+/// Ein tägliches Ziel, z. B. "30 min Sport". Wiederholt sich jeden Tag.
+///
+/// Statt um 4:00 Uhr aktiv etwas zurückzusetzen, merken wir uns nur, an WELCHEM
+/// "Ziel-Tag" das Ziel erledigt wurde. Ein Ziel-Tag beginnt um 4:00 Uhr morgens.
+/// Ist ein neuer Ziel-Tag angebrochen, passt das gespeicherte Datum nicht mehr
+/// → das Ziel gilt automatisch wieder als offen. (Funktioniert auch, wenn der Mac
+/// um 4:00 Uhr aus war.)
+struct DailyGoal: Identifiable, Codable, Equatable, Sendable {
+    var id = UUID()
+    var title = ""
+    /// Ziel-Tag, an dem es abgehakt wurde (nil = noch nie).
+    var completedForDay: Date?
+
+    func isCompleted(at now: Date) -> Bool {
+        completedForDay == Self.goalDay(for: now)
+    }
+
+    /// Uhrzeit, zu der ein neuer Ziel-Tag beginnt.
+    static let resetHour = 4
+
+    /// Der Ziel-Tag zu einem Zeitpunkt: z. B. Mittwoch 2:30 Uhr → noch Dienstag.
+    static func goalDay(for date: Date) -> Date {
+        let shifted = date.addingTimeInterval(-Double(resetHour) * 60 * 60)
+        return Calendar.current.startOfDay(for: shifted)
+    }
+}
+
 // MARK: - Speicher
 
 /// Hält eigene Projekte und Klausuren und speichert sie als JSON in
@@ -64,11 +91,28 @@ struct Exam: Identifiable, Codable, Equatable, Sendable {
 final class DataStore {
     private(set) var projects: [ManualProject] = []
     private(set) var exams: [Exam] = []
+    /// Tagesziele in der vom Nutzer gewählten Reihenfolge.
+    private(set) var goals: [DailyGoal] = []
 
     /// So sieht die JSON-Datei aus.
     private struct FileContents: Codable {
         var projects: [ManualProject] = []
         var exams: [Exam] = []
+        var goals: [DailyGoal] = []
+
+        init(projects: [ManualProject], exams: [Exam], goals: [DailyGoal]) {
+            self.projects = projects
+            self.exams = exams
+            self.goals = goals
+        }
+
+        /// Fehlende Bereiche (z. B. "goals" in einer älteren Datei) einfach leer lassen.
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            projects = try c.decodeIfPresent([ManualProject].self, forKey: .projects) ?? []
+            exams = try c.decodeIfPresent([Exam].self, forKey: .exams) ?? []
+            goals = try c.decodeIfPresent([DailyGoal].self, forKey: .goals) ?? []
+        }
     }
 
     @ObservationIgnored private let fileURL: URL = URL.applicationSupportDirectory
@@ -128,6 +172,35 @@ final class DataStore {
         return exams.filter { $0.date >= today }.sorted { $0.date < $1.date }
     }
 
+    // MARK: Tagesziele
+
+    func save(_ goal: DailyGoal) {
+        if let index = goals.firstIndex(where: { $0.id == goal.id }) {
+            goals[index] = goal
+        } else {
+            goals.append(goal)
+        }
+        persist()
+    }
+
+    func deleteGoal(id: UUID) {
+        goals.removeAll { $0.id == id }
+        persist()
+    }
+
+    /// Reihenfolge ändern (Drag & Drop in den Einstellungen).
+    func moveGoals(from source: IndexSet, to destination: Int) {
+        goals.move(fromOffsets: source, toOffset: destination)
+        persist()
+    }
+
+    /// Abhaken bzw. Haken entfernen – gilt für den aktuellen Ziel-Tag.
+    func toggleGoal(id: UUID, now: Date = .now) {
+        guard let index = goals.firstIndex(where: { $0.id == id }) else { return }
+        goals[index].completedForDay = goals[index].isCompleted(at: now) ? nil : DailyGoal.goalDay(for: now)
+        persist()
+    }
+
     // MARK: Datei lesen/schreiben
 
     private func load() {
@@ -138,6 +211,7 @@ final class DataStore {
             let contents = try decoder.decode(FileContents.self, from: data)
             projects = contents.projects
             exams = contents.exams
+            goals = contents.goals
         } catch {
             print("data.json konnte nicht gelesen werden: \(error)")
         }
@@ -151,7 +225,7 @@ final class DataStore {
             try FileManager.default.createDirectory(
                 at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true
             )
-            let data = try encoder.encode(FileContents(projects: projects, exams: exams))
+            let data = try encoder.encode(FileContents(projects: projects, exams: exams, goals: goals))
             try data.write(to: fileURL, options: .atomic)
         } catch {
             print("data.json konnte nicht gespeichert werden: \(error)")

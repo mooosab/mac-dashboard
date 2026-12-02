@@ -48,12 +48,12 @@ final class IslandController {
             self?.model.setPrayerStatus(status)
         }
 
-        // Panel-Höhe an die Anzahl eingeschalteter Widgets anpassen (1 oder 2 Reihen).
+        // Panel-Größe an die Anzahl eingeschalteter Widgets anpassen (Reihen und Spalten).
         services.settings.observe { [weak self] settings in
             let count = settings.enabledWidgets.count
-            let rows = (count + DashboardView.columns - 1) / DashboardView.columns
             withAnimation(IslandModel.spring) {
-                self?.model.expandedRows = rows
+                self?.model.expandedRows = DashboardView.rows(for: count)
+                self?.model.expandedColumns = DashboardView.columns(for: count)
             }
         }
 
@@ -120,6 +120,9 @@ final class IslandController {
 
     private func collapse() {
         guard model.mode == .expanded else { return }
+        // Solange ein Dialog läuft (z. B. "Ordner wählen…"), nie zuklappen –
+        // sonst ginge der offene Editor samt Auswahl verloren.
+        guard NSApp.modalWindow == nil else { return }
         setMode(.idle)
         // Tastatur-Fokus an die vorherige App zurückgeben.
         if panel.isKeyWindow {
@@ -154,12 +157,17 @@ final class IslandController {
 
     /// Gibt `true` zurück, wenn das Ereignis "verschluckt" werden soll.
     private func handleLocal(_ event: NSEvent) -> Bool {
+        // Während ein Dialog läuft, gehören alle Ereignisse dem Dialog.
+        if NSApp.modalWindow != nil { return false }
+
         // Ereignisse in ANDEREN Fenstern unserer App (Einstellungen, Auswahlmenüs …):
         if let window = event.window, window !== panel {
             // Klick ins Einstellungsfenster (hat eine Titelleiste) zählt als "außerhalb".
-            // Klicks in Auswahlmenüs (ohne Titelleiste) dagegen nicht.
+            // Klicks in Auswahlmenüs (ohne Titelleiste) dagegen nicht – und auch nicht,
+            // solange ein Dialog läuft (z. B. "Ordner wählen…" aus dem Panel heraus).
             if event.type == .leftMouseDown || event.type == .rightMouseDown,
-               window.styleMask.contains(.titled) {
+               window.styleMask.contains(.titled),
+               NSApp.modalWindow == nil {
                 collapse()
             }
             // Mausbewegungen trotzdem auswerten, damit die Hover auch funktioniert,

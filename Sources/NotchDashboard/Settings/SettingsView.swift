@@ -5,7 +5,7 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             AppearanceSettings()
-                .tabItem { Label("Design", systemImage: "paintpalette") }
+                .tabItem { Label("Allgemein", systemImage: "gearshape") }
             WidgetSettings()
                 .tabItem { Label("Widgets", systemImage: "square.grid.2x2") }
             LocationSettings()
@@ -16,8 +16,10 @@ struct SettingsView: View {
                 .tabItem { Label("Projekte", systemImage: "folder") }
             ExamSettings()
                 .tabItem { Label("Klausuren", systemImage: "graduationcap") }
+            GoalSettings()
+                .tabItem { Label("Tagesziele", systemImage: "target") }
         }
-        .frame(width: 620, height: 540)
+        .frame(width: 680, height: 540)
     }
 }
 
@@ -25,12 +27,26 @@ struct SettingsView: View {
 
 private struct AppearanceSettings: View {
     @Environment(SettingsStore.self) private var store
+    // Status kommt von macOS, nicht aus unseren Einstellungen → hier nur zwischengespeichert.
+    @State private var launchAtLogin = LaunchAtLogin.isEnabled
+    @State private var launchError: String?
 
     var body: some View {
         // @Bindable erlaubt Bindings ($…) auf ein @Observable-Objekt aus der Environment.
         @Bindable var store = store
 
         Form {
+            Section("Start") {
+                Toggle("Beim Anmelden starten", isOn: $launchAtLogin)
+                    .onChange(of: launchAtLogin) { _, newValue in
+                        launchError = LaunchAtLogin.set(newValue)
+                        launchAtLogin = LaunchAtLogin.isEnabled // tatsächlichen Status anzeigen
+                    }
+                if let launchError {
+                    Text(launchError).font(.caption).foregroundStyle(.orange)
+                }
+            }
+
             Section {
                 HStack(spacing: 10) {
                     ForEach(ThemeColor.presets, id: \.name) { preset in
@@ -364,13 +380,13 @@ private struct ProjectSettings: View {
                     Text("Als aktiv gelten Projekte der letzten \(store.settings.codeProjectDays) Tage")
                 }
             } header: {
-                Text("Code-Projekte (automatisch)")
+                Text("Weitere Projekte (automatisch)")
             } footer: {
-                Text("Quelle: ~/.claude/projects – Ordner, in denen mit Claude Code gearbeitet wurde.")
+                Text("Ordner, in denen zuletzt mit Claude Code gearbeitet wurde (Quelle: ~/.claude/projects). Sie erscheinen unter „Weitere Projekte“, solange sie mit keinem deiner Projekte verknüpft sind.")
                     .foregroundStyle(.secondary)
             }
 
-            Section("Eigene Projekte") {
+            Section("Deine Projekte") {
                 if data.projects.isEmpty {
                     Text("Noch keine eigenen Projekte").foregroundStyle(.secondary)
                 }
@@ -432,6 +448,51 @@ private struct ExamSettings: View {
     }
 }
 
+// MARK: - Tagesziele
+
+private struct GoalSettings: View {
+    @Environment(DataStore.self) private var data
+    @State private var editor: DashboardEditor?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Deine täglichen Ziele. Erledigte bleiben sichtbar und werden jeden Tag um \(DailyGoal.resetHour):00 Uhr wieder auf offen gesetzt. Reihenfolge durch Ziehen ändern.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            List {
+                ForEach(data.goals) { goal in
+                    HStack(spacing: 10) {
+                        Image(systemName: "line.3.horizontal")
+                            .foregroundStyle(.tertiary)
+                        Image(systemName: goal.isCompleted(at: .now) ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(goal.isCompleted(at: .now) ? .green : .secondary)
+                        Text(goal.title)
+                        Spacer()
+                        Button("Bearbeiten") { editor = .goal(goal, isNew: false) }
+                    }
+                    .padding(.vertical, 2)
+                }
+                .onMove { from, to in
+                    data.moveGoals(from: from, to: to)
+                }
+            }
+            .listStyle(.inset(alternatesRowBackgrounds: true))
+            .overlay {
+                if data.goals.isEmpty {
+                    Text("Noch keine Tagesziele").foregroundStyle(.secondary)
+                }
+            }
+
+            Button("Ziel hinzufügen…") { editor = .goal(DailyGoal(), isNew: true) }
+        }
+        .padding(20)
+        .sheet(item: $editor) { editor in
+            EditorSheet(editor: editor, codeProjects: []) { self.editor = nil }
+        }
+    }
+}
+
 /// Zeigt die Editoren aus dem Panel auch im Einstellungsfenster (als Sheet).
 private struct EditorSheet: View {
     let editor: DashboardEditor
@@ -454,6 +515,13 @@ private struct EditorSheet: View {
                     draft: exam, isNew: isNew,
                     onSave: { data.save($0); dismiss() },
                     onDelete: { data.deleteExam(id: exam.id); dismiss() },
+                    onCancel: dismiss
+                )
+            case let .goal(goal, isNew):
+                GoalEditor(
+                    draft: goal, isNew: isNew,
+                    onSave: { data.save($0); dismiss() },
+                    onDelete: { data.deleteGoal(id: goal.id); dismiss() },
                     onCancel: dismiss
                 )
             }

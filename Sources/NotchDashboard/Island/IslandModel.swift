@@ -16,13 +16,15 @@ final class IslandModel {
     /// Gebets-Countdown in der geschlossenen Insel (nil = nichts anzeigen).
     private(set) var prayerStatus: IslandPrayerStatus?
 
-    /// Wie viele Kachel-Reihen das Panel hat (hängt von den eingeschalteten Widgets ab).
+    /// Kachel-Raster des Panels (hängt von der Zahl eingeschalteter Widgets ab).
     var expandedRows = 2
+    var expandedColumns = 3
     /// Wird vom Zahnrad im Panel aufgerufen.
     @ObservationIgnored var onOpenSettings: (() -> Void)?
 
-    /// Maximale Größe des aufgeklappten Panels (2 Reihen). Bei 1 Reihe ist es niedriger.
-    static let expandedSize = CGSize(width: 860, height: 640)
+    /// Maximale Größe des aufgeklappten Panels (4 Spalten, 2 Reihen) – so groß ist das Fenster.
+    static let expandedSize = CGSize(width: 1120, height: 640)
+    static let threeColumnWidth: CGFloat = 860
     static let singleRowHeight: CGFloat = 380
     /// Breite der "Flügel" links und rechts der Notch, wenn ein Countdown läuft.
     static let wingWidth: CGFloat = 104
@@ -83,7 +85,7 @@ final class IslandModel {
         case .hover:
             return CGSize(width: notch.width + wings + 36 + ears, height: notch.height + 6)
         case .expanded:
-            return CGSize(width: Self.expandedSize.width,
+            return CGSize(width: expandedColumns >= 4 ? Self.expandedSize.width : Self.threeColumnWidth,
                           height: expandedRows >= 2 ? Self.expandedSize.height : Self.singleRowHeight)
         }
     }

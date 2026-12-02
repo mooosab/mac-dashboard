@@ -4,11 +4,13 @@ import SwiftUI
 enum DashboardEditor: Identifiable {
     case project(ManualProject, isNew: Bool)
     case exam(Exam, isNew: Bool)
+    case goal(DailyGoal, isNew: Bool)
 
     var id: UUID {
         switch self {
         case let .project(p, _): p.id
         case let .exam(e, _): e.id
+        case let .goal(g, _): g.id
         }
     }
 }
@@ -101,11 +103,26 @@ struct ProjectEditor: View {
                 }
             }
 
-            Picker("Code-Ordner", selection: $draft.linkedPath) {
-                Text("Keiner").tag(String?.none)
-                ForEach(linkOptions, id: \.self) { path in
-                    Text(URL(fileURLWithPath: path).lastPathComponent).tag(Optional(path))
+            HStack {
+                Picker("Code-Ordner", selection: $draft.linkedPath) {
+                    Text("Keiner").tag(String?.none)
+                    ForEach(linkOptions, id: \.self) { path in
+                        Text(URL(fileURLWithPath: path).lastPathComponent).tag(Optional(path))
+                    }
                 }
+                // Beliebigen Ordner verknüpfen – auch einen, in dem nie Claude Code lief.
+                Button("Ordner wählen…") {
+                    if let path = FolderPicker.chooseFolder() {
+                        draft.linkedPath = path
+                    }
+                }
+            }
+            if let path = draft.linkedPath {
+                Text(path)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
             }
 
             EditorButtons(
@@ -167,6 +184,33 @@ struct ExamEditor: View {
             EditorButtons(
                 isNew: isNew,
                 canSave: !draft.subject.trimmingCharacters(in: .whitespaces).isEmpty,
+                onDelete: onDelete,
+                onCancel: onCancel,
+                onSave: { onSave(draft) }
+            )
+        }
+    }
+}
+
+// MARK: - Tagesziel-Editor
+
+struct GoalEditor: View {
+    @State var draft: DailyGoal
+    let isNew: Bool
+    let onSave: (DailyGoal) -> Void
+    let onDelete: () -> Void
+    let onCancel: () -> Void
+
+    var body: some View {
+        EditorCard(title: isNew ? "Neues Tagesziel" : "Tagesziel bearbeiten") {
+            TextField("Ziel, z. B. 30 min Sport", text: $draft.title)
+
+            Text("Wiederholt sich jeden Tag – um \(DailyGoal.resetHour):00 Uhr ist es wieder offen.")
+                .foregroundStyle(.secondary)
+
+            EditorButtons(
+                isNew: isNew,
+                canSave: !draft.title.trimmingCharacters(in: .whitespaces).isEmpty,
                 onDelete: onDelete,
                 onCancel: onCancel,
                 onSave: { onSave(draft) }

@@ -52,6 +52,7 @@ Alle Widgets lassen sich in den Einstellungen **ein-/ausschalten** und **per Dra
    - **Eigene Projekte (manuell):** z. B. „Praktikumsbericht", „Lernen IT-Security". Felder: Name, Status, nächster Schritt, optionale Deadline, optionaler Fortschritt (0–100 %). Direkt im Panel bearbeitbar.
    - Ein eigenes Projekt kann mit einem Code-Ordner **verknüpft** werden → zeigt dann zusätzlich „zuletzt aktiv vor …".
 6. **Klausuren** – manuell eingetragene Prüfungen (Fach, Datum, Uhrzeit, Ort optional), sortiert, mit Countdown in Tagen.
+7. **Tagesziele** – selbst angelegte Ziele, beliebig viele, abhakbar. Erledigte bleiben sichtbar (nur markiert). Jeden Tag um **4:00 Uhr** sind alle wieder offen (umgesetzt über einen „Ziel-Tag", der um 4:00 beginnt – kein Timer nötig). Ab 7 aktiven Widgets hat das Panel 4 statt 3 Spalten.
 
 ## Einstellungen (eigenes Fenster)
 
@@ -69,6 +70,10 @@ Alle Widgets lassen sich in den Einstellungen **ein-/ausschalten** und **per Dra
 - Dunkel, schwarzer Hintergrund wie die Notch, abgerundete Ecken, dezente Farbakzente
 - Flüssige, iPhone-artige Animationen (Spring), nichts Hektisches
 - Kacheln im Panel, gut lesbar, nicht überladen
+
+## Ideen für später (noch nicht umgesetzt)
+
+- **LLM-Tagesbriefing:** Beim Start der App eine kurze KI-Zusammenfassung des Tages (Termine, To-dos, Projekte, Deadlines, Klausuren). Vorschlag: Apple Foundation Models (on-device, privat, kostenlos), optional später eine Cloud-API.
 
 ## Vorgehen
 

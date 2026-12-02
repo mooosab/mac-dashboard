@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Inhalt des aufgeklappten Panels: Kopfzeile + Widget-Kacheln (3 pro Reihe).
+/// Inhalt des aufgeklappten Panels: Kopfzeile + Widget-Kacheln (3 oder 4 pro Reihe).
 struct DashboardView: View {
     let model: IslandModel
 
@@ -11,7 +11,17 @@ struct DashboardView: View {
 
     /// Eingeschaltete Widgets in der gewählten Reihenfolge (aus den Einstellungen).
     private var widgets: [WidgetKind] { settings.settings.enabledWidgets }
-    static let columns = 3
+
+    /// Bis 6 Widgets: 3 Spalten (max. 2 Reihen). Ab 7: 4 Spalten, damit es bei
+    /// 2 Reihen bleibt – 3 Reihen wären auf dem MacBook-Bildschirm zu hoch.
+    static func columns(for widgetCount: Int) -> Int {
+        widgetCount > 6 ? 4 : 3
+    }
+
+    static func rows(for widgetCount: Int) -> Int {
+        let columns = columns(for: widgetCount)
+        return (widgetCount + columns - 1) / columns
+    }
 
     /// Gerade geöffneter Editor (nil = keiner).
     @State private var editor: DashboardEditor?
@@ -58,11 +68,11 @@ struct DashboardView: View {
         }
     }
 
-    /// Widgets in Reihen zu je 3 aufteilen; alle Reihen gleich hoch.
+    /// Widgets in Reihen aufteilen; alle Reihen gleich hoch.
     @ViewBuilder
     private var grid: some View {
         let widgets = self.widgets
-        let columns = Self.columns
+        let columns = Self.columns(for: widgets.count)
         let rows = stride(from: 0, to: widgets.count, by: columns).map {
             Array(widgets[$0..<min($0 + columns, widgets.count)])
         }
@@ -91,6 +101,7 @@ struct DashboardView: View {
         case .weather: WeatherWidget()
         case .projects: ProjectsWidget { editor = $0 }
         case .exams: ExamsWidget { editor = $0 }
+        case .goals: GoalsWidget { editor = $0 }
         }
     }
 
@@ -109,6 +120,13 @@ struct DashboardView: View {
                 draft: exam, isNew: isNew,
                 onSave: { data.save($0); self.editor = nil },
                 onDelete: { data.deleteExam(id: exam.id); self.editor = nil },
+                onCancel: { self.editor = nil }
+            )
+        case let .goal(goal, isNew):
+            GoalEditor(
+                draft: goal, isNew: isNew,
+                onSave: { data.save($0); self.editor = nil },
+                onDelete: { data.deleteGoal(id: goal.id); self.editor = nil },
                 onCancel: { self.editor = nil }
             )
         }
