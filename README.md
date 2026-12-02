@@ -11,6 +11,10 @@ Calendar, to-dos, prayer times, weather, projects, exams and daily goals, one ho
 ![SwiftUI](https://img.shields.io/badge/UI-SwiftUI-0A84FF)
 ![License: MIT](https://img.shields.io/badge/License-MIT-green)
 
+[![Download for macOS](https://img.shields.io/badge/Download-for%20macOS-0A84FF?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/mooosab/mac-dashboard/releases/latest)
+
+<sub>Latest version: <a href="https://github.com/mooosab/mac-dashboard/releases/latest"><img src="https://img.shields.io/github/v/release/mooosab/mac-dashboard?label=&color=555" alt="latest release" align="absmiddle"></a> · macOS 26 · Apple Silicon · free and open source</sub>
+
 ![Notch Dashboard: island and open panel](docs/screenshots/hero.png)
 
 <sub>All screenshots show made-up sample data.</sub>
@@ -69,63 +73,38 @@ Every widget can be turned on or off and reordered. The panel uses 3 columns for
 
 ## Installation
 
-### Requirements
+There are two ways to install Notch Dashboard: **download** the ready-made app (easiest), or **build** it yourself from source.
 
-- A Mac with **Apple Silicon** running **macOS 26**. A notch is recommended but not required.
-- **Swift 6.2**. Xcode is *not* required, the Command Line Tools are enough.
+**Requirements:** a Mac with **Apple Silicon** (M1 or later) running **macOS 26**. A notch is recommended but not required.
 
-### 1. Install the Command Line Tools
+### Option 1: Download (recommended)
 
-Skip this step if `swift --version` already prints 6.2 or later.
+1. Download **`NotchDashboard-…-macOS-arm64.zip`** from the [latest release](https://github.com/mooosab/mac-dashboard/releases/latest) (under *Assets*).
+2. Unzip it and drag **`NotchDashboard.app`** into your **Applications** folder.
+3. Open the app. The first time, **macOS blocks it**. This is expected, see [If macOS blocks the app](#if-macos-blocks-the-app) below. You only need to allow it once.
+
+### Option 2: Build from source
+
+For developers, or if you'd rather not run a downloaded app. Xcode is *not* required, the Command Line Tools with **Swift 6.2** are enough.
 
 ```bash
-xcode-select --install
-```
-
-### 2. Clone the repository
-
-```bash
+xcode-select --install     # only if `swift --version` doesn't print 6.2 or later
 git clone https://github.com/mooosab/mac-dashboard.git
 cd mac-dashboard
-```
-
-### 3. Build and install
-
-```bash
 ./run.sh
 ```
 
-The script:
-1. builds the app in release mode
-2. packages it as `NotchDashboard.app`
-3. signs it ad hoc
-4. copies it to `/Applications`
-5. launches it
+`run.sh` does the following:
+1. builds the app in release mode and packages it as `NotchDashboard.app`
+2. signs it ad hoc
+3. copies it to `/Applications`
+4. launches it
 
-The first build takes a minute while Swift Package Manager fetches the dependencies.
-
-### 4. Grant permissions
-
-On first launch, macOS asks for access to:
-
-| Permission | Used for |
-|---|---|
-| Calendars | the Calendar widget |
-| Reminders | the To-dos widget |
-| Location | prayer times and weather. You can set a city manually instead |
-
-You can change these later in **System Settings → Privacy & Security**.
-
-### 5. Optional: launch at login
-
-Right-click the island → **Einstellungen…** → **Allgemein** → **Beim Anmelden starten**.
+The first build takes a minute while Swift Package Manager fetches the dependencies. Apps you build yourself are not blocked by Gatekeeper.
 
 ### If macOS blocks the app
 
-> [!NOTE]
-> This doesn't happen if you build the app yourself with `./run.sh` as described above. Gatekeeper only checks apps that were *downloaded*, for example a zipped `NotchDashboard.app` someone sent you.
-
-The app is signed ad hoc and not notarized by Apple, because notarization requires a paid Apple Developer account. So when you open a downloaded copy for the first time, macOS may refuse with one of these messages:
+The app is signed ad hoc and not notarized by Apple, because notarization requires a paid Apple Developer account (see [#5](https://github.com/mooosab/mac-dashboard/issues/5)). So when you open a **downloaded** copy for the first time, macOS refuses with one of these messages:
 
 - *"NotchDashboard" cannot be opened because Apple cannot check it for malicious software*, or *"NotchDashboard" Not Opened*
 - *"NotchDashboard" is damaged and can't be opened*
@@ -138,8 +117,6 @@ The app isn't broken. macOS just doesn't know who made it. Fix it with either op
 3. Scroll down to the message about NotchDashboard and click **Open Anyway**.
 4. Confirm with your password or Touch ID. From then on, the app opens normally.
 
-On older macOS versions, right-click the app → **Open** also works. On current macOS that shortcut no longer bypasses Gatekeeper.
-
 **Option B: Terminal**
 
 This is required if macOS says the app *"is damaged"*, because that message doesn't offer an "Open Anyway" button:
@@ -150,13 +127,24 @@ xattr -dr com.apple.quarantine /Applications/NotchDashboard.app
 
 This removes the "downloaded from the internet" flag, after which the app opens normally. Only do this for apps from a source you trust.
 
+### After installing
+
+**Grant permissions.** On first launch, macOS asks for access to:
+
+| Permission | Used for |
+|---|---|
+| Calendars | the Calendar widget |
+| Reminders | the To-dos widget |
+| Location | prayer times and weather. You can set a city manually instead |
+
+You can change these later in **System Settings → Privacy & Security**.
+
+**Launch at login (optional).** Right-click the island → **Einstellungen…** → **Allgemein** → **Beim Anmelden starten**.
+
 ### Updating
 
-```bash
-cd mac-dashboard
-git pull
-./run.sh
-```
+- **Downloaded:** get the newest ZIP from [Releases](https://github.com/mooosab/mac-dashboard/releases/latest) and replace the app in Applications. Your settings and data are kept.
+- **Built from source:** run `git pull` and then `./run.sh` in the `mac-dashboard` folder.
 
 ### Uninstalling
 
