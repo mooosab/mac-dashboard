@@ -7,8 +7,12 @@ struct WeatherWidget: View {
 
     var body: some View {
         WidgetTile(title: "Wetter", systemImage: "cloud.sun.fill", accent: .cyan) {
-            if let now = weather.current {
-                content(now)
+            if let current = weather.current {
+                // Jede Minute neu zeichnen, damit das Icon bei Sonnenuntergang/-aufgang
+                // sofort wechselt – auch ohne dass neue Wetterdaten geladen werden.
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    content(current, date: context.date)
+                }
             } else if location.coordinate == nil {
                 EmptyHint(text: location.access == .denied ? "Kein Standortzugriff" : "Standort wird ermittelt…")
             } else if weather.failed {
@@ -27,11 +31,13 @@ struct WeatherWidget: View {
         .task { await weather.refreshIfNeeded() }
     }
 
-    private func content(_ now: WeatherNow) -> some View {
+    /// - Parameter date: aktuelle Uhrzeit (kommt von der TimelineView)
+    private func content(_ now: WeatherNow, date: Date) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            // Aktuell
+            // Aktuell – Tag/Nacht nach der echten Uhrzeit, nicht nach dem Ladezeitpunkt
             HStack(spacing: 10) {
-                Image(systemName: WeatherCode.symbol(now.code, isDay: now.isDay))
+                Image(systemName: WeatherCode.symbol(now.code,
+                                                     isDay: weather.isDaylight(at: date, fallback: now.isDay)))
                     .symbolRenderingMode(.multicolor)
                     .font(.system(size: 30))
                 VStack(alignment: .leading, spacing: 1) {
@@ -51,7 +57,8 @@ struct WeatherWidget: View {
                         Text(hour.time.formatted(.dateTime.hour(.twoDigits(amPM: .omitted))))
                             .font(.system(size: 10))
                             .foregroundStyle(.white.opacity(0.5))
-                        Image(systemName: WeatherCode.symbol(hour.code, isDay: hour.isDay))
+                        Image(systemName: WeatherCode.symbol(hour.code,
+                                                             isDay: weather.isDaylight(at: hour.time, fallback: hour.isDay)))
                             .symbolRenderingMode(.multicolor)
                             .font(.system(size: 13))
                             .frame(height: 16)

@@ -75,6 +75,14 @@ final class WeatherService {
     private(set) var days: [DayForecast] = []
     private(set) var lastUpdate: Date?
     private(set) var failed = false
+    /// Sonnenauf- und -untergang der geladenen Tage (für die Tag/Nacht-Icons).
+    private(set) var sunTimes: [SunTimes] = []
+
+    /// Sonnenaufgang und -untergang eines Tages.
+    struct SunTimes: Sendable {
+        let sunrise: Date
+        let sunset: Date
+    }
 
     @ObservationIgnored private let location: LocationService
     @ObservationIgnored private var fetchedFor: Coordinate?
@@ -114,6 +122,25 @@ final class WeatherService {
         }
     }
 
+    // MARK: Tag oder Nacht?
+
+    /// Ist zum Zeitpunkt `date` die Sonne oben?
+    ///
+    /// Wir rechnen das selbst aus Sonnenauf-/untergang aus, statt den "is_day"-Wert von
+    /// Open-Meteo zu übernehmen: Der gilt nur für den Moment des Ladens. Da wir höchstens
+    /// alle 30 min neu laden (und der Mac zwischendurch schlafen kann), zeigte das Icon
+    /// sonst nach Sonnenuntergang manchmal noch eine Sonne.
+    ///
+    /// `fallback` (der Wert von Open-Meteo) wird nur genutzt, wenn für den Zeitpunkt
+    /// keine Sonnenzeiten vorliegen (z. B. sehr alte Daten).
+    func isDaylight(at date: Date, fallback: Bool) -> Bool {
+        guard let first = sunTimes.first, let last = sunTimes.last,
+              date >= first.sunrise.addingTimeInterval(-24 * 3600),
+              date <= last.sunset.addingTimeInterval(24 * 3600)
+        else { return fallback }
+        return sunTimes.contains { date >= $0.sunrise && date < $0.sunset }
+    }
+
     // MARK: Laden & Auswerten
 
     private func load(for coordinate: Coordinate) async throws {
@@ -124,7 +151,7 @@ final class WeatherService {
             URLQueryItem(name: "longitude", value: String(format: "%.2f", coordinate.longitude)),
             URLQueryItem(name: "current", value: "temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m"),
             URLQueryItem(name: "hourly", value: "temperature_2m,weather_code,is_day"),
-            URLQueryItem(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"),
+            URLQueryItem(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset"),
             URLQueryItem(name: "timezone", value: "auto"),
             URLQueryItem(name: "forecast_days", value: "4"),
             URLQueryItem(name: "forecast_hours", value: "12"),
@@ -162,6 +189,12 @@ final class WeatherService {
             return DayForecast(date: date, code: r.daily.weatherCode[i],
                                max: r.daily.temperature2mMax[i], min: r.daily.temperature2mMin[i],
                                precipitationChance: r.daily.precipitationProbabilityMax[i])
+        }
+
+        sunTimes = r.daily.time.indices.compactMap { i in
+            guard let sunrise = hourFormat.date(from: r.daily.sunrise[i]),
+                  let sunset = hourFormat.date(from: r.daily.sunset[i]) else { return nil }
+            return SunTimes(sunrise: sunrise, sunset: sunset)
         }
     }
 
@@ -225,6 +258,8 @@ private struct OpenMeteoResponse: Decodable {
         let temperature2mMax: [Double]
         let temperature2mMin: [Double]
         let precipitationProbabilityMax: [Int?]
+        let sunrise: [String]
+        let sunset: [String]
 
         enum CodingKeys: String, CodingKey {
             case time
@@ -232,6 +267,7 @@ private struct OpenMeteoResponse: Decodable {
             case temperature2mMax = "temperature_2m_max"
             case temperature2mMin = "temperature_2m_min"
             case precipitationProbabilityMax = "precipitation_probability_max"
+            case sunrise, sunset
         }
     }
 }
