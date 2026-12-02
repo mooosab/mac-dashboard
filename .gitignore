@@ -5,3 +5,6 @@ NotchDashboard.app/
 
 # Rohfassungen der Screenshots (bearbeitete Versionen liegen in docs/screenshots/)
 /screenshots/
+
+# Videos (z. B. das Instagram-Reel) – zu groß fürs Repo
+*.mp4
