@@ -2,35 +2,42 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleDevelopmentRegion</key>
-	<string>de</string>
-	<key>CFBundleDisplayName</key>
-	<string>Notch Dashboard</string>
-	<key>CFBundleExecutable</key>
-	<string>NotchDashboard</string>
-	<key>CFBundleIconFile</key>
-	<string>AppIcon</string>
-	<key>CFBundleIdentifier</key>
-	<string>local.notchdashboard</string>
-	<key>CFBundleName</key>
-	<string>NotchDashboard</string>
-	<key>CFBundlePackageType</key>
-	<string>APPL</string>
-	<key>CFBundleShortVersionString</key>
-	<string>0.1.1</string>
-	<key>CFBundleVersion</key>
-	<string>2</string>
-	<key>LSMinimumSystemVersion</key>
-	<string>26.0</string>
-	<key>LSUIElement</key>
-	<true/>
-	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Notch Dashboard zeigt deine Termine von heute und den nächsten 7 Tagen an.</string>
-	<key>NSHighResolutionCapable</key>
-	<true/>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Dein Standort wird für Gebetszeiten und Wetter verwendet.</string>
-	<key>NSRemindersFullAccessUsageDescription</key>
-	<string>Notch Dashboard zeigt deine Erinnerungen als To-dos an und lässt dich sie abhaken.</string>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>de</string>
+    <key>CFBundleName</key>
+    <string>NotchDashboard</string>
+    <key>CFBundleDisplayName</key>
+    <string>Notch Dashboard</string>
+    <key>CFBundleExecutable</key>
+    <string>NotchDashboard</string>
+    <key>CFBundleIdentifier</key>
+    <string>local.notchdashboard</string>
+    <!-- App-Icon: Contents/Resources/AppIcon.icns (erzeugt mit Support/make-icon.sh) -->
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <!-- Versionsnummer, die Nutzer sehen (bei jedem Release erhöhen) -->
+    <key>CFBundleShortVersionString</key>
+    <string>0.1.1</string>
+    <!-- Interne Build-Nummer (bei jedem Release um 1 erhöhen) -->
+    <key>CFBundleVersion</key>
+    <string>2</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>26.0</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+
+    <!-- Kein Dock-Icon, kein Menü: Die App lebt nur an der Notch. -->
+    <key>LSUIElement</key>
+    <true/>
+
+    <!-- Texte, die macOS in den Berechtigungsdialogen anzeigt. -->
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>Notch Dashboard zeigt deine Termine von heute und den nächsten 7 Tagen an.</string>
+    <key>NSRemindersFullAccessUsageDescription</key>
+    <string>Notch Dashboard zeigt deine Erinnerungen als To-dos an und lässt dich sie abhaken.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Dein Standort wird für Gebetszeiten und Wetter verwendet.</string>
 </dict>
 </plist>
