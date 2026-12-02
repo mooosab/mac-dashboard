@@ -1,0 +1,24 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:mac-dashboard}",
+            "name": "Debug NotchDashboard",
+            "target": "NotchDashboard",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug NotchDashboard"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:mac-dashboard}",
+            "name": "Release NotchDashboard",
+            "target": "NotchDashboard",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release NotchDashboard"
+        }
+    ]
+}

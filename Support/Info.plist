@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>de</string>
+    <key>CFBundleName</key>
+    <string>NotchDashboard</string>
+    <key>CFBundleDisplayName</key>
+    <string>Notch Dashboard</string>
+    <key>CFBundleExecutable</key>
+    <string>NotchDashboard</string>
+    <key>CFBundleIdentifier</key>
+    <string>local.notchdashboard</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0.1</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>26.0</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+
+    <!-- Kein Dock-Icon, kein Menü: Die App lebt nur an der Notch. -->
+    <key>LSUIElement</key>
+    <true/>
+
+    <!-- Texte, die macOS in den Berechtigungsdialogen anzeigt. -->
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>Notch Dashboard zeigt deine Termine von heute und den nächsten 7 Tagen an.</string>
+    <key>NSRemindersFullAccessUsageDescription</key>
+    <string>Notch Dashboard zeigt deine Erinnerungen als To-dos an und lässt dich sie abhaken.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Dein Standort wird für Gebetszeiten und Wetter verwendet.</string>
+</dict>
+</plist>

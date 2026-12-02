@@ -1,0 +1,56 @@
+import SwiftUI
+
+/// Die SwiftUI-Ansicht der Insel. Sie füllt das (transparente) Panel und zeichnet
+/// die schwarze Form oben mittig – je nach Zustand klein, etwas größer oder aufgeklappt.
+struct IslandView: View {
+    let model: IslandModel
+    @Environment(SettingsStore.self) private var settings
+
+    var body: some View {
+        let mode = model.mode
+        let size = model.size(for: mode)
+        let shape = NotchShape(earRadius: model.earRadius(for: mode),
+                               bottomRadius: model.bottomRadius(for: mode))
+        let theme = settings.theme
+
+        ZStack(alignment: .top) {
+            // Grundfarbe immer Schwarz – so verschmilzt die Insel im Ruhezustand mit der Notch.
+            shape.fill(.black)
+
+            // Gewählte Farbe – immer gedämpft über dem Schwarz, damit die Insel mit der Notch verschmilzt:
+            // Hover: oben fast schwarz, unten ein dunkler Farbschimmer.
+            // Panel: Verlauf von oben (schwarz) nach unten (etwas kräftiger).
+            // Über die Deckkraft ein-/ausgeblendet, damit der Wechsel weich animiert.
+            if let theme {
+                shape.fill(LinearGradient(colors: [theme.opacity(0.08), theme.opacity(0.42)],
+                                          startPoint: .top, endPoint: .bottom))
+                    .opacity(mode == .hover ? 1 : 0)
+                shape.fill(LinearGradient(colors: [theme.opacity(0.05), theme.opacity(0.55)],
+                                          startPoint: .top, endPoint: .bottom))
+                    .opacity(mode == .expanded ? 1 : 0)
+            }
+
+            // Geschlossene Insel mit Gebets-Countdown.
+            if mode != .expanded, let status = model.prayerStatus {
+                PrayerActivityView(status: status, notchWidth: model.geometry.notchSize.width)
+                    .frame(height: model.geometry.notchSize.height)
+                    .padding(.horizontal, model.earRadius(for: mode) + 6)
+                    .transition(.opacity)
+            }
+
+            if mode == .expanded {
+                DashboardView(model: model)
+                    // Inhalt beginnt unterhalb der Notch und innerhalb der Ohren.
+                    .padding(.top, model.geometry.notchSize.height + 6)
+                    .padding(.horizontal, model.earRadius(for: mode) + 18)
+                    .padding(.bottom, 18)
+                    .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .clipShape(shape)
+        .shadow(color: .black.opacity(mode == .expanded ? 0.45 : 0), radius: 14, y: 6)
+        // Form oben mittig im Panel ausrichten.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+}

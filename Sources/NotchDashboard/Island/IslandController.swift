@@ -1,0 +1,254 @@
+import AppKit
+import SwiftUI
+
+/// Verbindet AppKit (Fenster, Maus, Tastatur) mit dem SwiftUI-Zustand der Insel.
+///
+/// Wie die Maus-Erkennung funktioniert:
+/// Das Panel ist dauerhaft so groß wie der aufgeklappte Zustand, aber größtenteils
+/// durchsichtig. Damit die Menüleiste darunter klickbar bleibt, ignoriert das Panel
+/// im Ruhezustand alle Maus-Ereignisse. Die Mausposition beobachten wir stattdessen
+/// über "Event-Monitore" und prüfen selbst, ob sie über der Insel liegt.
+@MainActor
+final class IslandController {
+    private let model: IslandModel
+    private let panel: NotchPanel
+    /// Gemerkte Monitor-Objekte, damit sie aktiv bleiben.
+    private var monitors: [Any] = []
+
+    /// Zusätzlicher Rand für die Panel-Größe, damit der Schatten nicht abgeschnitten wird.
+    private static let shadowPadding: CGFloat = 30
+
+    /// Öffnet das Einstellungsfenster (kommt vom AppDelegate).
+    private let openSettings: () -> Void
+
+    init(services: AppServices, openSettings: @escaping () -> Void) {
+        let screen = NotchGeometry.preferredScreen() ?? NSScreen.screens[0]
+        model = IslandModel(geometry: NotchGeometry.measure(screen))
+        panel = NotchPanel(contentRect: .zero)
+        self.openSettings = openSettings
+        let prayer = services.prayer
+
+        // Alle Services für die Views verfügbar machen (siehe AppServices.swift).
+        let rootView = IslandView(model: model)
+            .withServices(services)
+        let hosting = NSHostingView(rootView: rootView)
+        hosting.sizingOptions = [] // SwiftUI soll die Fenstergröße NICHT verändern
+        panel.contentView = hosting
+
+        layoutPanel()
+        updateMouseInteractivity()
+        panel.orderFrontRegardless()
+
+        installMonitors()
+        observeScreenChanges()
+
+        // Gebets-Countdown: Wenn der Service eine neue Anzeige meldet, passt sich die Insel an.
+        model.setPrayerStatus(prayer.islandStatus)
+        prayer.onIslandStatusChange = { [weak self] status in
+            self?.model.setPrayerStatus(status)
+        }
+
+        // Panel-Höhe an die Anzahl eingeschalteter Widgets anpassen (1 oder 2 Reihen).
+        services.settings.observe { [weak self] settings in
+            let count = settings.enabledWidgets.count
+            let rows = (count + DashboardView.columns - 1) / DashboardView.columns
+            withAnimation(IslandModel.spring) {
+                self?.model.expandedRows = rows
+            }
+        }
+
+        // Zahnrad im Panel → Einstellungen.
+        model.onOpenSettings = { [weak self] in
+            self?.showSettings()
+        }
+    }
+
+    /// Panel zuklappen und Einstellungsfenster öffnen.
+    private func showSettings() {
+        collapse()
+        openSettings()
+    }
+
+    // MARK: - Fenster positionieren
+
+    /// Setzt das Panel oben mittig über die Notch.
+    private func layoutPanel() {
+        let g = model.geometry
+        let size = IslandModel.expandedSize
+        let pad = Self.shadowPadding
+        let frame = CGRect(
+            x: g.centerX - size.width / 2 - pad,
+            y: g.topY - size.height - pad,
+            width: size.width + 2 * pad,
+            height: size.height + pad
+        )
+        panel.setFrame(frame, display: true)
+    }
+
+    /// Wird aufgerufen, wenn Bildschirme an-/abgesteckt oder Auflösungen geändert werden.
+    private func observeScreenChanges() {
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let screen = NotchGeometry.preferredScreen() else { return }
+                self.model.geometry = NotchGeometry.measure(screen)
+                self.layoutPanel()
+            }
+        }
+    }
+
+    // MARK: - Zustandswechsel
+
+    private func setMode(_ mode: IslandModel.Mode) {
+        model.setMode(mode)
+        updateMouseInteractivity()
+    }
+
+    /// Im Ruhezustand lässt das Panel alle Klicks durch (zur Menüleiste darunter).
+    private func updateMouseInteractivity() {
+        panel.ignoresMouseEvents = (model.mode == .idle)
+    }
+
+    private func expand() {
+        setMode(.expanded)
+        // Key-Fenster werden, damit Esc ankommt.
+        panel.makeKey()
+    }
+
+    private func collapse() {
+        guard model.mode == .expanded else { return }
+        setMode(.idle)
+        // Tastatur-Fokus an die vorherige App zurückgeben.
+        if panel.isKeyWindow {
+            panel.orderOut(nil)
+            panel.orderFrontRegardless()
+        }
+        // Falls die Maus noch über der Insel ist, direkt in den Hover-Zustand.
+        handleMouseMoved(to: NSEvent.mouseLocation)
+    }
+
+    // MARK: - Maus & Tastatur
+
+    private func installMonitors() {
+        // "Global": Ereignisse, die an ANDERE Apps gehen (z. B. Maus über der Menüleiste).
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged], handler: { [weak self] _ in
+            MainActor.assumeIsolated { self?.handleMouseMoved(to: NSEvent.mouseLocation) }
+        }) { monitors.append(m) }
+
+        // Klick irgendwo anders → Panel schließen.
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
+            MainActor.assumeIsolated { self?.collapse() }
+        }) { monitors.append(m) }
+
+        // "Lokal": Ereignisse, die an UNSER Panel gehen. Rückgabe nil = Ereignis verschlucken.
+        if let m = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDown, .rightMouseDown, .keyDown], handler: { [weak self] event in
+            let consumed = MainActor.assumeIsolated {
+                self?.handleLocal(event) ?? false
+            }
+            return consumed ? nil : event
+        }) { monitors.append(m) }
+    }
+
+    /// Gibt `true` zurück, wenn das Ereignis "verschluckt" werden soll.
+    private func handleLocal(_ event: NSEvent) -> Bool {
+        // Ereignisse in ANDEREN Fenstern unserer App (Einstellungen, Auswahlmenüs …):
+        if let window = event.window, window !== panel {
+            // Klick ins Einstellungsfenster (hat eine Titelleiste) zählt als "außerhalb".
+            // Klicks in Auswahlmenüs (ohne Titelleiste) dagegen nicht.
+            if event.type == .leftMouseDown || event.type == .rightMouseDown,
+               window.styleMask.contains(.titled) {
+                collapse()
+            }
+            // Mausbewegungen trotzdem auswerten, damit die Hover auch funktioniert,
+            // während das Einstellungsfenster vorne ist.
+            if event.type != .mouseMoved { return false }
+        }
+
+        let location = NSEvent.mouseLocation
+        let islandRect = model.screenRect(for: model.mode)
+
+        switch event.type {
+        case .mouseMoved:
+            handleMouseMoved(to: location)
+
+        case .leftMouseDown:
+            if model.mode == .hover, islandRect.insetBy(dx: -6, dy: -6).contains(location) {
+                expand()
+                return true
+            }
+            if model.mode == .expanded, !islandRect.contains(location) {
+                // Klick in den durchsichtigen Teil des Panels = "außerhalb".
+                collapse()
+                return true
+            }
+
+        case .rightMouseDown:
+            if islandRect.contains(location) {
+                showContextMenu(at: event)
+                return true
+            }
+
+        case .keyDown:
+            if event.keyCode == 53 { // 53 = Esc
+                collapse()
+                return true
+            }
+
+        default:
+            break
+        }
+        return false
+    }
+
+    /// Entscheidet anhand der Mausposition zwischen Ruhe- und Hover-Zustand.
+    private func handleMouseMoved(to location: CGPoint) {
+        switch model.mode {
+        case .idle:
+            // Etwas großzügiger als die Notch selbst, damit es sich leicht "trifft".
+            let hot = model.screenRect(for: .idle).insetBy(dx: -8, dy: -4)
+            if hot.contains(location) { setMode(.hover) }
+        case .hover:
+            // Etwas Spielraum, damit die Insel am Rand nicht flackert.
+            let hot = model.screenRect(for: .hover).insetBy(dx: -6, dy: -6)
+            if !hot.contains(location) { setMode(.idle) }
+        case .expanded:
+            break // schließt nur per Klick außerhalb oder Esc
+        }
+    }
+
+    // MARK: - Kontextmenü (Rechtsklick)
+
+    private func showContextMenu(at event: NSEvent) {
+        let menu = NSMenu()
+        let settingsAction = MenuAction { [weak self] in self?.showSettings() }
+        let settings = NSMenuItem(title: "Einstellungen…", action: #selector(MenuAction.run), keyEquivalent: ",")
+        settings.target = settingsAction
+        settings.representedObject = settingsAction // hält das Objekt am Leben (target ist "weak")
+        menu.addItem(settings)
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Notch Dashboard beenden",
+                                action: #selector(NSApplication.terminate(_:)),
+                                keyEquivalent: "q"))
+        if let view = panel.contentView {
+            NSMenu.popUpContextMenu(menu, with: event, for: view)
+        }
+    }
+}
+
+/// Kleiner Helfer: Menüeinträge in AppKit brauchen ein Objekt mit @objc-Methode als Ziel.
+/// Damit können wir stattdessen einfach eine Swift-Closure übergeben.
+@MainActor
+private final class MenuAction: NSObject {
+    private let handler: () -> Void
+
+    init(_ handler: @escaping () -> Void) {
+        self.handler = handler
+    }
+
+    @objc func run() {
+        handler()
+    }
+}

@@ -1,0 +1,4 @@
+.build/
+.swiftpm/
+NotchDashboard.app/
+.DS_Store
