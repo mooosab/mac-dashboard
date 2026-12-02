@@ -7,6 +7,24 @@ struct IslandView: View {
     @Environment(SettingsStore.self) private var settings
 
     var body: some View {
+        ZStack(alignment: .top) {
+            island
+
+            // Hervorlugen im Ruhezustand: seitlich direkt an der Notch-Kante
+            if let peek = model.peek {
+                let offset = model.geometry.notchSize.width / 2 + PeekView.areaWidth / 2
+                PeekView(peek: peek, notchHeight: model.geometry.notchSize.height)
+                    .offset(x: peek.side == .right ? offset : -offset)
+                    .transition(.identity)
+            }
+        }
+        // Form oben mittig im Panel ausrichten.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    /// Die Insel selbst (Ruhezustand, Hover, Panel).
+    @ViewBuilder
+    private var island: some View {
         let mode = model.mode
         let size = model.size(for: mode)
         let shape = NotchShape(earRadius: model.earRadius(for: mode),
@@ -61,7 +79,5 @@ struct IslandView: View {
         .frame(width: size.width, height: size.height)
         .clipShape(shape)
         .shadow(color: .black.opacity(mode == .expanded ? 0.45 : 0), radius: 14, y: 6)
-        // Form oben mittig im Panel ausrichten.
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }

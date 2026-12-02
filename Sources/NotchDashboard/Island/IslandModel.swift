@@ -46,6 +46,9 @@ final class IslandModel {
 
     // MARK: - Gesicht (beim Hover)
 
+    /// Hervorlugen im Ruhezustand (nil = versteckt). Ablauf: siehe PeekView.swift.
+    var peek: PeekState?
+
     /// Höhe des Streifens unter der Notch, in dem das Gesicht sitzt.
     static let faceBand: CGFloat = 30
     /// Gesicht anzeigen? (Einstellung)

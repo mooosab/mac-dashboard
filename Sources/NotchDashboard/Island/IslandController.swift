@@ -61,6 +61,9 @@ final class IslandController {
         }
 
         // Zahnrad im Panel → Einstellungen.
+        // Ab und zu im Ruhezustand hinter der Notch hervorlugen (Testmodus: --peek-test).
+        model.startPeeking()
+
         model.onOpenSettings = { [weak self] in
             self?.showSettings()
         }
@@ -222,6 +225,7 @@ final class IslandController {
             // Etwas großzügiger als die Notch selbst, damit es sich leicht "trifft".
             let hot = model.screenRect(for: .idle).insetBy(dx: -8, dy: -4)
             if hot.contains(location) {
+                model.cancelPeek()   // lugt er gerade hervor? → abbrechen, jetzt kommt das richtige Gesicht
                 setMode(.hover)
                 model.pointer = location
                 if model.showFace { model.flash(.surprised, for: 0.7) }  // "Oh, hallo!"
