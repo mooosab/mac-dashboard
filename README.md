@@ -41,7 +41,9 @@ The dashboard has three states:
 | **Hover** | The island grows with a spring animation and picks up a subtle tint in your chosen color |
 | **Open** | Click and the island unfolds into a full panel of widgets. Press Esc or click anywhere else to close it |
 
-![Island on hover](docs/screenshots/hover.png)
+<p align="center">
+  <img src="docs/screenshots/hover.png" alt="Island on hover" width="624">
+</p>
 
 **Prayer countdown.** A few minutes before the next prayer, the closed island widens and counts down ("Asr · 12 min"). At prayer time it shows "Jetzt: Asr", with an optional sound, then shrinks back.
 
