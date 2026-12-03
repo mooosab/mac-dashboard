@@ -16,6 +16,9 @@ final class IslandController {
     private var monitors: [Any] = []
     /// Letzte Mausbewegungen über der Insel (zum Erkennen von "Schütteln").
     private var recentMoves: [(time: TimeInterval, x: CGFloat)] = []
+    /// Seit wann wird er am Stück geschüttelt (nil = gerade nicht)? Und wann zuletzt?
+    private var shakeStreakStart: TimeInterval?
+    private var lastShake: TimeInterval = 0
 
     /// Zusätzlicher Rand für die Panel-Größe, damit der Schatten nicht abgeschnitten wird.
     private static let shadowPadding: CGFloat = 30
@@ -137,7 +140,8 @@ final class IslandController {
             panel.orderFrontRegardless()
         }
         // Falls die Maus noch über der Insel ist, direkt in den Hover-Zustand.
-        handleMouseMoved(to: NSEvent.mouseLocation)
+        // (Zählt nicht als neuer Besuch – man war ja die ganze Zeit da.)
+        handleMouseMoved(to: NSEvent.mouseLocation, isNewVisit: false)
     }
 
     // MARK: - Maus & Tastatur
@@ -219,7 +223,7 @@ final class IslandController {
     }
 
     /// Entscheidet anhand der Mausposition zwischen Ruhe- und Hover-Zustand.
-    private func handleMouseMoved(to location: CGPoint) {
+    private func handleMouseMoved(to location: CGPoint, isNewVisit: Bool = true) {
         switch model.mode {
         case .idle:
             // Etwas großzügiger als die Notch selbst, damit es sich leicht "trifft".
@@ -228,7 +232,10 @@ final class IslandController {
                 model.cancelPeek()   // lugt er gerade hervor? → abbrechen, jetzt kommt das richtige Gesicht
                 setMode(.hover)
                 model.pointer = location
-                if model.showFace { model.flash(.surprised, for: 0.7) }  // "Oh, hallo!"
+                if model.showFace {
+                    if isNewVisit { model.buddyVisit() }   // schmollt er noch? (siehe BuddySulk.swift)
+                    if model.presence == .here { model.flash(.surprised, for: 0.7) }  // "Oh, hallo!"
+                }
             }
         case .hover:
             // Etwas Spielraum, damit die Insel am Rand nicht flackert.
@@ -269,7 +276,9 @@ final class IslandController {
     /// Kriterium: in den letzten 0,8 s mindestens 4 Richtungswechsel und über 150 pt Weg.
     private func detectShake(at location: CGPoint) {
         // Nachts (müde oder schlafend) wird er nicht wütend – schlafend wird er stattdessen geweckt.
-        guard model.showFace, !model.isAsleep, !BuddyTime.isNight(.now) else { return }
+        // Schmollt er gerade (ist weg), ist Schütteln ihm egal.
+        guard model.showFace, model.presence == .here,
+              !model.isAsleep, !BuddyTime.isNight(.now) else { return }
         let now = ProcessInfo.processInfo.systemUptime
         recentMoves.append((now, location.x))
         recentMoves.removeAll { now - $0.time > 0.8 }
@@ -285,7 +294,16 @@ final class IslandController {
         }
         if reversals >= 4 && travel > 150 {
             recentMoves.removeAll()
-            model.flash(.angry, for: 1.8)
+            // Gehört das Schütteln noch zur selben "Attacke"? (Pause unter 1,5 s)
+            if shakeStreakStart == nil || now - lastShake > 1.5 { shakeStreakStart = now }
+            lastShake = now
+            if let start = shakeStreakStart, now - start >= IslandModel.shakeSecondsUntilLeaving {
+                // Hört einfach nicht auf → er geht beleidigt weg.
+                shakeStreakStart = nil
+                model.leaveInAnger()
+            } else {
+                model.flash(.angry, for: 1.8)
+            }
         }
     }
 

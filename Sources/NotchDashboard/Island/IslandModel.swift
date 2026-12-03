@@ -49,6 +49,23 @@ final class IslandModel {
     /// Hervorlugen im Ruhezustand (nil = versteckt). Ablauf: siehe PeekView.swift.
     var peek: PeekState?
 
+    // MARK: Beleidigt sein (Ablauf: siehe BuddySulk.swift)
+
+    /// Ist der Buddy da – oder ist er beleidigt abgehauen?
+    enum Presence {
+        case here       // normal da
+        case leaving    // geht gerade wütend weg
+        case away       // schmollt (linst nur wütend vom Rand herein)
+        case returning  // kommt vorsichtig zurück
+    }
+    var presence: Presence = .here
+    /// Zu welcher Seite er gegangen ist (+1 = rechts, −1 = links).
+    var sulkSide: CGFloat = 1
+    /// Zähler: Jede Erhöhung = er linst kurz beleidigt herein (und verschwindet wieder).
+    var sulkPeeks = 0
+    /// Wie viele Besuche (Hover) er noch schmollt, bevor er zurückkommt.
+    @ObservationIgnored var sulkVisitsLeft = 0
+
     /// Höhe des Streifens unter der Notch, in dem das Gesicht sitzt.
     static let faceBand: CGFloat = 30
     /// Gesicht anzeigen? (Einstellung)
@@ -95,6 +112,11 @@ final class IslandModel {
     /// Reaktion auf eine Aktion, z. B. "Ziel erledigt": kurze Stimmung, optional mit Hüpfer.
     func react(_ mood: FaceMood, for seconds: Double = 1.5, hop: Bool = false) {
         guard showFace else { return }
+        // Schmollt er? Dann reagiert er nicht – aber etwas Erledigtes stimmt ihn milder.
+        if presence != .here {
+            if mood == .joyful { appease() }
+            return
+        }
         flash(mood, for: seconds)
         if hop { hops += 1 }
     }
@@ -102,6 +124,7 @@ final class IslandModel {
     /// Großer Jubel, z. B. wenn alle Tagesziele erledigt sind: strahlt und hüpft dreimal schnell.
     func celebrate(for seconds: Double = 2) {
         guard showFace else { return }
+        if presence != .here { appease(); return }
         flash(.joyful, for: seconds)
         celebrations += 1
     }

@@ -33,6 +33,7 @@ enum FaceMood: Equatable, CaseIterable, Sendable {
     case fighting   // reißt sich zusammen: Augen kurz auf, Kopf zuckt hoch
     case nodding    // nickt halb weg (Kopf sackt schon etwas ab)
     case dozing     // ist kurz eingenickt (nachts, zufällig)
+    case sulky      // beleidigt: schmale Augen, Brauen runter, Mund schief nach unten
 
     /// Wie weit die Augen geöffnet sind (1 = normal).
     var eyeOpenness: CGFloat {
@@ -48,6 +49,7 @@ enum FaceMood: Equatable, CaseIterable, Sendable {
         case .fighting: 0.6  // mühsam aufgerissen
         case .nodding: 0.08
         case .dozing: 0.06   // Augen zu
+        case .sulky: 0.55    // misstrauisch zusammengekniffen
         }
     }
 
@@ -67,6 +69,7 @@ enum FaceMood: Equatable, CaseIterable, Sendable {
         case .fighting: 0.05
         case .nodding: 0.08
         case .dozing: 0.05
+        case .sulky: -0.35
         }
     }
 
@@ -92,6 +95,7 @@ enum FaceMood: Equatable, CaseIterable, Sendable {
         case .angry: 24
         case .sad: -20
         case .worried: -14
+        case .sulky: 16
         default: nil
         }
     }
@@ -281,20 +285,58 @@ struct FaceView: View {
     /// Atmen im Schlaf (wechselt alle ~1,5 s).
     @State private var breathIn = false
 
+    // Beleidigt sein (siehe BuddySulk.swift):
+    /// Seitliche Verschiebung des Gesichts. 0 = Mitte, ±hiddenDistance = ganz weg.
+    @State private var stageOffset: CGFloat
+    /// Stimmung/Blick während Weggehen, Schmollen, Zurückkommen (überschreibt alles andere).
+    @State private var stageMood: FaceMood?
+    @State private var stageLook: CGSize?
+    /// Eigene Hüpfer (z. B. Freude beim Zurückkommen).
+    @State private var extraHops = 0
+
+    /// So weit zur Seite ist er "weg" bzw. zeigt nur ein Auge.
+    private static let hiddenDistance: CGFloat = 64
+    private static let oneEyeDistance: CGFloat = 20
+
+    init(model: IslandModel) {
+        self.model = model
+        // Schmollt er gerade, startet das Gesicht gleich versteckt (kein kurzes Aufblitzen).
+        let away = model.presence == .away || model.presence == .returning
+        _stageOffset = State(initialValue: away ? Self.hiddenDistance * model.sulkSide : 0)
+    }
 
     var body: some View {
-        // Jede Minute neu bewerten (z. B. "müde" ab 23 Uhr, Tagesziele um 4 Uhr zurückgesetzt).
-        TimelineView(.periodic(from: .now, by: 60)) { context in
-            // Vorrang: kurze Reaktion (z. B. Ziel erledigt) > Maus über einem Widget > Situation
-            FaceDrawing(mood: model.transientMood ?? model.hoverMood ?? nightMood ?? baseMood(now: context.date),
-                        look: panicLook ?? lookOffset,
-                        isBlinking: isBlinking,
-                        hops: model.hops,
-                        celebrations: model.celebrations,
-                        breathIn: breathIn)
+        Group {
+            // Jede Minute neu bewerten (z. B. "müde" ab 23 Uhr, Tagesziele um 4 Uhr zurückgesetzt).
+            TimelineView(.periodic(from: .now, by: 60)) { context in
+                // Vorrang: Beleidigt-Ablauf > kurze Reaktion (z. B. Ziel erledigt) > Maus über Widget > Situation
+                FaceDrawing(mood: stageMood ?? model.transientMood ?? model.hoverMood ?? nightMood ?? baseMood(now: context.date),
+                            look: stageLook ?? panicLook ?? lookOffset,
+                            isBlinking: isBlinking,
+                            hops: model.hops + extraHops,
+                            celebrations: model.celebrations,
+                            breathIn: breathIn)
+            }
+            .offset(x: stageOffset)
+            // Unsichtbarer "Türrahmen": Was weiter als ca. 25 pt zur Seite rutscht, blendet aus.
+            // So sieht man beim Hereinlinsen nur ein Auge.
+            .mask {
+                LinearGradient(stops: [.init(color: .clear, location: 0),
+                                       .init(color: .black, location: 0.22),
+                                       .init(color: .black, location: 0.78),
+                                       .init(color: .clear, location: 1)],
+                               startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 64)
+            }
         }
         .task { await blinkLoop() }
         .task { await nightLoop() }
+        // Weggehen / Schmollen / Zurückkommen
+        .task(id: model.presence) { await playPresence() }
+        // Etwas erledigt, während er schmollt → "Hmpf." (schaut kurz weg)
+        .onChange(of: model.sulkPeeks) {
+            Task { await hmpf() }
+        }
         // Schnelle Mausbewegung: weckt ihn, falls er gerade wegdöst oder schläft
         .onChange(of: model.nudges) {
             if let mood = nightMood, [.drowsy, .fighting, .nodding, .dozing].contains(mood) {
@@ -305,6 +347,97 @@ struct FaceView: View {
         .onChange(of: nightMood) { _, mood in
             model.isAsleep = [.drowsy, .fighting, .nodding, .dozing].contains(mood)
         }
+    }
+
+    // MARK: Beleidigt sein
+
+    private func playPresence() async {
+        switch model.presence {
+        case .here:
+            // Normalzustand – falls noch etwas vom Schmollen übrig ist, weich zurücksetzen.
+            guard stageOffset != 0 || stageMood != nil else { return }
+            withAnimation(.easeOut(duration: 0.3)) {
+                stageOffset = 0; stageMood = nil; stageLook = nil
+            }
+        case .leaving:
+            await leaveAnimation()
+        case .away:
+            await sulk()
+        case .returning:
+            await returnAnimation()
+        }
+    }
+
+    /// Letzter böser Blick, dreht sich weg und rauscht zur Seite ab.
+    private func leaveAnimation() async {
+        let side = model.sulkSide
+        withAnimation(.spring(response: 0.25, dampingFraction: 0.7)) { stageMood = .angry; stageLook = nil }
+        try? await Task.sleep(for: .seconds(0.45))
+        withAnimation(.easeInOut(duration: 0.2)) { stageLook = CGSize(width: side * 3.5, height: 0) }
+        try? await Task.sleep(for: .seconds(0.25))
+        withAnimation(.easeIn(duration: 0.5)) { stageOffset = Self.hiddenDistance * side }
+    }
+
+    /// Schmollen beim Hover: linst wütend mit einem Auge vom Rand herein und starrt dich an.
+    /// Hält man die Maus lange genug still darüber, verzeiht er.
+    private func sulk() async {
+        let side = model.sulkSide
+        // Ist er gerade erst weggegangen (Blick noch abgewandt)? Dann länger draußen bleiben.
+        let justLeft = stageLook != nil
+        stageMood = .angry
+        try? await Task.sleep(for: .seconds(justLeft ? 1.8 : 0.5))
+        stageLook = nil
+        guard !Task.isCancelled else { return }
+        withAnimation(.easeOut(duration: 0.5)) { stageOffset = Self.oneEyeDistance * side }
+        await watchForStillness()
+    }
+
+    /// Etwas erledigt, während er schmollt: kurz demonstrativ wegschauen, dann weiter wütend gucken.
+    private func hmpf() async {
+        guard model.presence == .away else { return }
+        let side = model.sulkSide
+        withAnimation(.easeInOut(duration: 0.15)) { stageLook = CGSize(width: side * 3.5, height: -1) }
+        try? await Task.sleep(for: .seconds(0.9))
+        guard model.presence == .away else { return }
+        withAnimation(.easeInOut(duration: 0.3)) { stageLook = nil }
+    }
+
+    /// Prüft, ob die Maus ein paar Sekunden ganz ruhig über der (kleinen) Insel liegt.
+    private func watchForStillness() async {
+        var anchor = model.pointer
+        var since = Date.now
+        while !Task.isCancelled, model.presence == .away {
+            try? await Task.sleep(for: .milliseconds(200))
+            guard model.mode == .hover, let p = model.pointer else {
+                anchor = model.pointer; since = .now; continue
+            }
+            if let a = anchor, hypot(p.x - a.x, p.y - a.y) < 4 {
+                if Date.now.timeIntervalSince(since) >= IslandModel.stillSecondsToForgive {
+                    model.comeBack()
+                    return
+                }
+            } else {
+                anchor = p; since = .now
+            }
+        }
+    }
+
+    /// Kommt vorsichtig zurück: erst ein Auge, skeptisch – dann ganz rein, freut sich.
+    private func returnAnimation() async {
+        let side = model.sulkSide
+        withAnimation(.easeInOut(duration: 0.3)) { stageMood = .sulky; stageLook = nil }
+        // Falls er noch ganz weg ist: erst wieder ein Auge zeigen
+        if abs(stageOffset) > Self.oneEyeDistance + 1 {
+            try? await Task.sleep(for: .seconds(0.3))
+            withAnimation(.easeOut(duration: 0.6)) { stageOffset = Self.oneEyeDistance * side }
+        }
+        try? await Task.sleep(for: .seconds(1.2))      // mustert dich skeptisch
+        withAnimation(.spring(response: 0.5, dampingFraction: 0.75)) { stageOffset = 0 }
+        try? await Task.sleep(for: .seconds(0.6))
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { stageMood = .pleased }
+        extraHops += 1                                  // kleiner Freudenhüpfer
+        try? await Task.sleep(for: .seconds(1.0))
+        withAnimation(.easeInOut(duration: 0.4)) { stageMood = nil }
     }
 
     /// Stimmung aus der Situation – wenn gerade keine kurzzeitige Stimmung aktiv ist.
@@ -332,7 +465,8 @@ struct FaceView: View {
             let pause = BuddyTime.sleepyTest ? Double.random(in: 3...5) : Double.random(in: 10...25)
             try? await Task.sleep(for: .seconds(pause))
             // Nur wenn er gerade wirklich "einfach müde" ist – nicht während einer Reaktion.
-            guard BuddyTime.isNight(.now), model.transientMood == nil, model.hoverMood == nil else { continue }
+            guard BuddyTime.isNight(.now), model.presence == .here,
+                  model.transientMood == nil, model.hoverMood == nil else { continue }
 
             let yawn = BuddyTime.sleepyTest ? nextIsYawn : Bool.random()
             nextIsYawn.toggle()

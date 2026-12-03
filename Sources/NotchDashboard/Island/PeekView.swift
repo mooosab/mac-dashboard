@@ -90,7 +90,7 @@ extension IslandModel {
     /// Einmal vorsichtig um die Ecke schauen – genau 5 Sekunden.
     func peekOnce() async {
         // Nur im Ruhezustand, mit eingeschaltetem Gesicht und ohne Gebets-Countdown (der belegt die Seiten).
-        guard mode == .idle, showFace, prayerStatus == nil, peek == nil else { return }
+        guard mode == .idle, showFace, presence == .here, prayerStatus == nil, peek == nil else { return }
 
         var state = PeekState(side: Bool.random() ? .left : .right)
         state.mood = BuddyTime.isNight(.now) ? .sleepy : .happy
