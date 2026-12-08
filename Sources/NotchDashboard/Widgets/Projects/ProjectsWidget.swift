@@ -11,6 +11,7 @@ struct ProjectsWidget: View {
 
     @Environment(DataStore.self) private var data
     @Environment(ClaudeProjectsScanner.self) private var scanner
+    @Environment(IslandModel.self) private var buddy
 
     var body: some View {
         WidgetTile(
@@ -88,6 +89,7 @@ struct ProjectsWidget: View {
         withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
             data.save(ManualProject(name: project.name, status: .active, linkedPath: project.path))
         }
+        buddy.react(.pleased, for: 1.5, hop: true)
     }
 }
 

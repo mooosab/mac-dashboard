@@ -6,6 +6,8 @@ struct GoalsWidget: View {
     let onEdit: (DashboardEditor) -> Void
 
     @Environment(DataStore.self) private var data
+    /// Das Gesicht in der Insel (reagiert auf Aktionen).
+    @Environment(IslandModel.self) private var buddy
 
     var body: some View {
         WidgetTile(
@@ -17,6 +19,23 @@ struct GoalsWidget: View {
             // Jede Minute neu zeichnen → um 4:00 Uhr springen die Haken von selbst zurück.
             TimelineView(.periodic(from: .now, by: 60)) { context in
                 content(now: context.date)
+            }
+        }
+        // Maus über den Tageszielen → der Buddy freut sich schon ein bisschen
+        .onHover { inside in buddy.setHoverMood(inside ? .pleased : nil) }
+    }
+
+    /// Reaktion des Buddys auf Abhaken/Abwählen.
+    private func reactToToggle(_ goal: DailyGoal, now: Date) {
+        let wasDone = goal.isCompleted(at: now)          // Zustand VOR dem Klick
+        if wasDone {
+            buddy.react(.sad, for: 1.2)                   // wieder abgewählt
+        } else {
+            let othersDone = data.goals.filter { $0.id != goal.id }.allSatisfy { $0.isCompleted(at: now) }
+            if othersDone {
+                buddy.celebrate(for: 2)                   // letztes Ziel → großer Jubel: 3 schnelle Hüpfer, ca. 2 s
+            } else {
+                buddy.react(.joyful, for: 1, hop: true)   // ein Ziel erledigt: 1 s Jubel, ein Hüpfer
             }
         }
     }
@@ -50,6 +69,7 @@ struct GoalsWidget: View {
                                     withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                                         data.toggleGoal(id: goal.id, now: now)
                                     }
+                                    reactToToggle(goal, now: now)
                                 },
                                 onEdit: { onEdit(.goal(goal, isNew: false)) }
                             )

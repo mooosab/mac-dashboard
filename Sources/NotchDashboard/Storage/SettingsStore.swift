@@ -62,6 +62,8 @@ struct AppSettings: Codable, Equatable, Sendable {
     var codeProjectDays = 7
     /// Farbe der Insel beim Hover und des Panels. `nil` = Schwarz.
     var theme: ThemeColor?
+    /// Lebendiges Gesicht in der Insel beim Hover.
+    var showFace = true
 
     init() {}
 
@@ -76,6 +78,7 @@ struct AppSettings: Codable, Equatable, Sendable {
         prayer = try c.decodeIfPresent(PrayerSettings.self, forKey: .prayer) ?? defaults.prayer
         codeProjectDays = try c.decodeIfPresent(Int.self, forKey: .codeProjectDays) ?? defaults.codeProjectDays
         theme = try c.decodeIfPresent(ThemeColor.self, forKey: .theme)
+        showFace = try c.decodeIfPresent(Bool.self, forKey: .showFace) ?? defaults.showFace
 
         // Neue Widgets aus späteren Versionen hinten anhängen.
         for kind in WidgetKind.allCases where !widgets.contains(where: { $0.kind == kind }) {

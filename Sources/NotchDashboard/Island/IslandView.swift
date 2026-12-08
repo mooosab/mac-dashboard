@@ -7,6 +7,24 @@ struct IslandView: View {
     @Environment(SettingsStore.self) private var settings
 
     var body: some View {
+        ZStack(alignment: .top) {
+            island
+
+            // Hervorlugen im Ruhezustand: seitlich direkt an der Notch-Kante
+            if let peek = model.peek {
+                let offset = model.geometry.notchSize.width / 2 + PeekView.areaWidth / 2
+                PeekView(peek: peek, notchHeight: model.geometry.notchSize.height)
+                    .offset(x: peek.side == .right ? offset : -offset)
+                    .transition(.identity)
+            }
+        }
+        // Form oben mittig im Panel ausrichten.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    /// Die Insel selbst (Ruhezustand, Hover, Panel).
+    @ViewBuilder
+    private var island: some View {
         let mode = model.mode
         let size = model.size(for: mode)
         let shape = NotchShape(earRadius: model.earRadius(for: mode),
@@ -38,8 +56,19 @@ struct IslandView: View {
                     .transition(.opacity)
             }
 
+            // Lebendiges Gesicht unter der Notch – beim Hover UND im aufgeklappten Panel.
+            // Weil die Bedingung für beide Zustände gilt, bleibt es dieselbe View:
+            // Beim Aufklappen bleibt das Gesicht an seinem Platz, das Panel wächst drumherum.
+            if mode != .idle && model.showFace {
+                FaceView(model: model)
+                    .frame(height: IslandModel.faceBand)
+                    .padding(.top, model.geometry.notchSize.height + 3)
+                    .transition(.opacity.combined(with: .scale(scale: 0.5, anchor: .top)))
+            }
+
             if mode == .expanded {
                 DashboardView(model: model)
+                    .environment(model)   // Widgets können so das Gesicht reagieren lassen
                     // Inhalt beginnt unterhalb der Notch und innerhalb der Ohren.
                     .padding(.top, model.geometry.notchSize.height + 6)
                     .padding(.horizontal, model.earRadius(for: mode) + 18)
@@ -50,7 +79,5 @@ struct IslandView: View {
         .frame(width: size.width, height: size.height)
         .clipShape(shape)
         .shadow(color: .black.opacity(mode == .expanded ? 0.45 : 0), radius: 14, y: 6)
-        // Form oben mittig im Panel ausrichten.
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }

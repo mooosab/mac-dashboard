@@ -3,6 +3,7 @@ import SwiftUI
 /// To-do-Kachel: offene Erinnerungen, direkt abhakbar.
 struct RemindersWidget: View {
     @Environment(EventKitService.self) private var eventKit
+    @Environment(IslandModel.self) private var buddy
 
     var body: some View {
         WidgetTile(title: "To-dos", systemImage: "checklist", accent: .orange) {
@@ -16,6 +17,7 @@ struct RemindersWidget: View {
                             ForEach(eventKit.reminders) { item in
                                 ReminderRow(item: item) { done in
                                     eventKit.setCompleted(item, done)
+                                    if done { buddy.react(.joyful, for: 1.4, hop: true) }
                                 }
                             }
                         }
