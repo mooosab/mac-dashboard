@@ -457,18 +457,28 @@ struct FaceView: View {
 
     // MARK: Nachts: gähnen und einnicken
 
-    /// Nachts macht der Buddy ab und zu etwas: gähnen oder kurz einnicken.
-    /// Normal alle 10–25 s zufällig; im Testmodus abwechselnd alle 3–5 s.
+    /// Nachts macht der Buddy ab und zu etwas: gähnen (häufiger) oder kurz einnicken (seltener).
+    /// - Erste Aktion 5–15 s nach dem Öffnen – damit man auch bei kurzem Reinschauen etwas sieht.
+    /// - Danach Pausen von 30–90 s.
+    /// - 65 % Gähnen (kurz), 35 % Einnicken (dauert ca. 20 s).
+    /// Testmodus (`--sleepy-test`): abwechselnd alle 3–5 s.
     private func nightLoop() async {
         var nextIsYawn = true
+        var first = true
         while !Task.isCancelled {
-            let pause = BuddyTime.sleepyTest ? Double.random(in: 3...5) : Double.random(in: 10...25)
+            let pause: Double
+            if BuddyTime.sleepyTest {
+                pause = .random(in: 3...5)
+            } else {
+                pause = first ? .random(in: 5...15) : .random(in: 30...90)
+            }
+            first = false
             try? await Task.sleep(for: .seconds(pause))
             // Nur wenn er gerade wirklich "einfach müde" ist – nicht während einer Reaktion.
             guard BuddyTime.isNight(.now), model.presence == .here,
                   model.transientMood == nil, model.hoverMood == nil else { continue }
 
-            let yawn = BuddyTime.sleepyTest ? nextIsYawn : Bool.random()
+            let yawn = BuddyTime.sleepyTest ? nextIsYawn : Double.random(in: 0..<1) < 0.65
             nextIsYawn.toggle()
             if yawn { await yawnOnce() } else { await dozeOff() }
         }

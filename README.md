@@ -55,6 +55,16 @@ The dashboard has three states:
 
 On displays without a notch, such as an external monitor, the island appears as a small pill at the top center.
 
+**The buddy.** On hover, a small face appears under the notch. It blinks, follows your mouse and reacts to what's going on:
+
+- It's surprised when you show up, cheers when you check off goals and to-dos, and jumps for joy when all daily goals are done.
+- It looks sad about overdue to-dos and worried when an exam is only a few days away.
+- After 11 PM it gets sleepy. It yawns and sometimes nods off, and a quick mouse movement wakes it up.
+- Shake the mouse over it and it gets angry. Keep going and it leaves in a huff and sulks for a while. Getting things done helps it forgive you.
+- Every now and then it peeks out from behind the notch.
+
+You can turn the face off in the settings.
+
 ## Widgets
 
 ![Dashboard panel](docs/screenshots/panel.png)
@@ -181,7 +191,7 @@ This simulates a prayer named "Test" 90 seconds after launch, so you can see the
 
 | Tab | Options |
 |---|---|
-| **General** | Launch at login. Island and panel color: presets or any custom color |
+| **General** | Launch at login. Show the buddy face on hover. Island and panel color: presets or any custom color |
 | **Widgets** | Turn widgets on or off and drag to reorder them |
 | **Location** | Automatic (Location Services), or manual via city search or coordinates |
 | **Prayer times** | Calculation method (Diyanet, MWL, ISNA, Umm al-Qura and more), Asr method (standard or Hanafi), countdown lead time (5–30 min), sound, and a per-prayer minute adjustment to match your local timetable |
@@ -210,7 +220,7 @@ Your own data is stored locally:
 ```
 Sources/NotchDashboard/
 ├── App/          entry point, AppDelegate, AppServices (wires up all services)
-├── Island/       notch panel, shape, states, mouse handling, prayer countdown
+├── Island/       notch panel, shape, states, mouse handling, prayer countdown, buddy face
 ├── Dashboard/    panel layout, tile frame, editors
 ├── Widgets/      one view per widget
 ├── Services/     data sources: EventKit, location, prayer times, weather, projects
