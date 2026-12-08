@@ -74,7 +74,7 @@ Alle Widgets lassen sich in den Einstellungen **ein-/ausschalten** und **per Dra
 ## Ideen für später
 
 Geplante Neuerungen stehen als **GitHub Issues** im (öffentlichen) Repo: https://github.com/mooosab/mac-dashboard/issues
-– aktuell #1 Englische Oberfläche, #2 Projekt mit einem Klick erledigen, #3 KI-Tagesbriefing, #4 Esc im Editor, #5 Notarisierung, #6 Schließ-Animation fehlt, #8 Widget anklicken öffnet passende App.
+– aktuell #1 Englische Oberfläche, #2 Projekt mit einem Klick erledigen, #3 KI-Tagesbriefing, #4 Esc im Editor, #5 Notarisierung, #6 Schließ-Animation fehlt, #8 Widget anklicken öffnet passende App, #9 Vollbild: Chrome-Leiste bleibt nach Hover stehen (Ursache vermutlich `ignoresMouseEvents = false` + riesiges unsichtbares Panel; bevorzugter Fix: Fenster nur so groß wie die Insel).
 Neue Ideen dort als Issue anlegen; beim Umsetzen im Commit „Closes #N" schreiben. Private Ideen (nicht für die Öffentlichkeit) nicht als Issue, sondern nur lokal festhalten.
 
 ## Vorgehen
