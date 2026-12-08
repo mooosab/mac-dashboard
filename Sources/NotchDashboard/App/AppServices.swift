@@ -25,6 +25,7 @@ final class AppServices {
 
     private func apply(_ s: AppSettings) {
         prayer.settings = s.prayer
+        prayer.islandCountdownEnabled = s.enabledWidgets.contains(.prayer)
         codeProjects.activeDays = s.codeProjectDays
 
         let manual = s.locationMode == .manual ? s.manualLocation?.coordinate : nil

@@ -137,6 +137,15 @@ final class PrayerTimeService {
         }
     }
 
+    /// Countdown in der Insel erlaubt? Aus, wenn das Gebetszeiten-Widget ausgeschaltet ist –
+    /// dann erscheint oben weder Countdown noch "Jetzt: …" (und auch kein Hinweiston).
+    var islandCountdownEnabled = true {
+        didSet {
+            guard islandCountdownEnabled != oldValue else { return }
+            updateIslandStatus(now: .now) // sofort ein- bzw. ausblenden
+        }
+    }
+
     /// Spielt den Hinweiston einmal ab (auch für "Ton testen" in den Einstellungen).
     func playSound() {
         NSSound(named: "Glass")?.play()
@@ -246,7 +255,9 @@ final class PrayerTimeService {
 
         var status: IslandPrayerStatus?
 
-        if let current = candidates.first(where: { now >= $0.time && now.timeIntervalSince($0.time) < 60 }) {
+        if !islandCountdownEnabled {
+            // Widget ausgeschaltet → nichts anzeigen (status bleibt nil).
+        } else if let current = candidates.first(where: { now >= $0.time && now.timeIntervalSince($0.time) < 60 }) {
             // Gebetszeit ist gerade erreicht.
             status = .now(name: current.name)
             if settings.playSound, !soundPlayedFor.contains(current.time) {
